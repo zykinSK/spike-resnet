@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Запуск экспериментов Spike
+Comment=Открыть меню проекта в терминале
+Icon=utilities-terminal
+Terminal=true
+Exec=python3 -c "import os, sys; from pathlib import Path; os.execlp('python3', 'python3', Path(sys.argv[1]).with_name('run.py'))" %k

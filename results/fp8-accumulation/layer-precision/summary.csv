@@ -1,0 +1,13 @@
+subset,n,conv_acc,classifier_acc,correct,changed_vs_wide_wide
+original30,30,FP32,FP32,29,0
+original30,30,FP32,E4M3FN,28,1
+original30,30,E4M3FN,FP32,21,9
+original30,30,E4M3FN,E4M3FN,22,8
+additional70,70,FP32,FP32,64,0
+additional70,70,FP32,E4M3FN,65,1
+additional70,70,E4M3FN,FP32,60,10
+additional70,70,E4M3FN,E4M3FN,60,10
+all100,100,FP32,FP32,93,0
+all100,100,FP32,E4M3FN,93,2
+all100,100,E4M3FN,FP32,81,19
+all100,100,E4M3FN,E4M3FN,82,18

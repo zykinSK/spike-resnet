@@ -1,0 +1,24 @@
+core   0: 0x0000000080000340 (0x38d77743) fmadd.s fa4, fa4, fa3, ft7
+core   0: 0x0000000080000344 (0x00062687) flw     fa3, 0(a2)
+core   0: 0x0000000080000348 (0xe0070e53) fmv.x.w t3, fa4
+core   0: 0x000000008000034c (0xf0098753) fmv.w.x fa4, s3
+core   0: 0x0000000080000350 (0x38f773c3) fmadd.s ft7, fa4, fa5, ft7
+core   0: 0x0000000080000354 (0xf00e0753) fmv.w.x fa4, t3
+core   0: 0x0000000080000358 (0x02712827) fsw     ft7, 48(sp)
+core   0: 0x000000008000035c (0xf00903d3) fmv.w.x ft7, s2
+core   0: 0x0000000080000360 (0x70f3f7c3) fmadd.s fa5, ft7, fa5, fa4
+core   0: 0x0000000080000364 (0x03012387) flw     ft7, 48(sp)
+core   0: 0x0000000080000368 (0xf0090753) fmv.w.x fa4, s2
+core   0: 0x000000008000036c (0x38d77743) fmadd.s fa4, fa4, fa3, ft7
+core   0: 0x0000000080000370 (0x02e12c27) fsw     fa4, 56(sp)
+core   0: 0x0000000080000374 (0xf0048753) fmv.w.x fa4, s1
+core   0: 0x0000000080000378 (0x78d777c3) fmadd.s fa5, fa4, fa3, fa5
+core   0: 0x000000008000037c (0xf0040753) fmv.w.x fa4, s0
+core   0: 0x0000000080000380 (0x78b77743) fmadd.s fa4, fa4, fa1, fa5
+core   0: 0x0000000080000384 (0xf00387d3) fmv.w.x fa5, t2
+core   0: 0x0000000080000388 (0x08862587) flw     fa1, 136(a2)
+core   0: 0x000000008000038c (0x70c7f743) fmadd.s fa4, fa5, fa2, fa4
+core   0: 0x0000000080000390 (0xf00287d3) fmv.w.x fa5, t0
+core   0: 0x0000000080000394 (0x70b7f743) fmadd.s fa4, fa5, fa1, fa4
+core   0: 0x0000000080000398 (0xf00e87d3) fmv.w.x fa5, t4
+core   0: 0x000000008000039c (0x00072e83) lw      t4, 0(a4)

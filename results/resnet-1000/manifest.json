@@ -1,0 +1,16 @@
+{
+  "seed": 20261205,
+  "excluded": 500,
+  "sha256": {
+    "work/build/spike-stock": "20b4a1f5c9d182aa07632e83cc92d5697d58bfaf6da67177baa34226604a141f",
+    "work/build/spike-approx": "909cf734d0aa854cf365a530ff185ca72ce389fcd6bfbad64764ed21b38c7eb9",
+    "work/build/weights.bin": "d7170c424fac2f9fe286cb2b2a15416a54d18f718a2f3f714a66e8d2bfab84d2",
+    "work/data/test.parquet": "841389e6f2d64f28bf17310e430aebac20ec3ba611a3c5e231dc93c645ce84de",
+    "work/data/resnet20.th": "12fca82f0bebc4135bf1f32f6e3710e61d5108578464b84fd6d7f5c1b04036c8",
+    "results/resnet-1000/sample.csv": "d45a8241becf0fa272288744c72e3cd2066763bc709a9c1910c7c3a2426472d7",
+    "work/k1000/images.bin": "f973a655a1b4eb8414d20b552b3d650e9d3ed51843821b23dc8811754cbd8883",
+    "work/k1000/network.elf": "4b20e035b7676346aafbe1298fcce6a15706e2bde343682c06488d12221fa035",
+    "work/k1000/ordered.elf": "e5e2a498b6f2a490e05e3f980d6f772921a9b68964b7d4042a5bea8f291bf4c6",
+    "work/k1000/block8.elf": "71bcbb1e44811e1cd73e3dd51dadeae1c310be059cff8cecdb8acf6cdd63003e"
+  }
+}

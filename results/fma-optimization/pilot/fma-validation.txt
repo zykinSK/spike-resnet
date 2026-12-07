@@ -1,0 +1,1 @@
+Compared result bits, all five sticky flags and rounding mode: 567500 cases passed.

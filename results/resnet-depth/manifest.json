@@ -1,0 +1,45 @@
+{
+  "models": {
+    "56": {
+      "url": "https://raw.githubusercontent.com/akamaster/pytorch_resnet_cifar10/d5489e8995e81e91ce6b1d69dcc98ad579b0b153/pretrained_models/resnet56-4bfd9763.th",
+      "sha256": "4bfd97631478d6b638d2764fd2baff3edb1d7d82252d54439343b6596b9b5367",
+      "weights": "77acad8510b77a3b7cf4a18f5ddb102337d64bc3cee1d99d7098550619154507",
+      "parameters": 853018,
+      "fma": 125485696,
+      "bytes": {
+        "bf16": 1706056,
+        "mx_bf": 461932,
+        "first_last": 463464
+      },
+      "elf": {
+        "network": "c24d0c71ee1a9b0931341adba5b73ca475cea8dd3ab0f5abfe89a9f2cc2f34f2",
+        "block8": "c2d3f1170c4bcda3e9ee9f3a3803ee6bb94b9203c1a9217196ac98702b13bd9c"
+      }
+    },
+    "110": {
+      "url": "https://raw.githubusercontent.com/akamaster/pytorch_resnet_cifar10/d5489e8995e81e91ce6b1d69dcc98ad579b0b153/pretrained_models/resnet110-1d1ed7c2.th",
+      "sha256": "1d1ed7c27571399c1fef66969bc4df68d6a92c8e6c41170f444e120e5354e3bc",
+      "weights": "210aab2c182fa6a92603bc7f33ed19acd7a161c82826c5f7bc48107b3f61ecf4",
+      "parameters": 1727962,
+      "fma": 252887680,
+      "bytes": {
+        "bf16": 3455944,
+        "mx_bf": 935116,
+        "first_last": 936648
+      },
+      "elf": {
+        "network": "b4acd0d29fb76282e0de652afe69565ab91a61e5817e6d29f51d973f3953cd2d",
+        "block8": "c0c4ddc642596f0c64a88302895647011cfbcc19361fb71b8b742341d2e73ad2"
+      }
+    }
+  },
+  "files": {
+    "work/k1000/images.bin": "f973a655a1b4eb8414d20b552b3d650e9d3ed51843821b23dc8811754cbd8883",
+    "results/resnet-1000/sample.csv": "d45a8241becf0fa272288744c72e3cd2066763bc709a9c1910c7c3a2426472d7",
+    "work/k1000/network.elf": "4b20e035b7676346aafbe1298fcce6a15706e2bde343682c06488d12221fa035",
+    "work/build/spike-stock": "20b4a1f5c9d182aa07632e83cc92d5697d58bfaf6da67177baa34226604a141f",
+    "work/build/spike-approx": "909cf734d0aa854cf365a530ff185ca72ce389fcd6bfbad64764ed21b38c7eb9",
+    "work/extensions/spike-baseline": "a3a5393566674d49c54f67fb4e3e1c0027f08422ec4b11808bf1c0f28b4f18d0",
+    "work/extensions/spike-zero": "cf2532cd44e02a3be923fb399086dbf5b697fd17a8bc0478603925fa267192db"
+  }
+}

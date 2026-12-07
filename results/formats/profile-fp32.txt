@@ -1,0 +1,59 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  Ts/call  Ts/call  name    
+ 15.02      3.00     3.00                             misa_csr_t::extension_enabled(unsigned char) const
+  9.01      4.80     1.80                             mstatus_csr_t::unlogged_write(unsigned long)
+  8.56      6.51     1.71                             mstatus_csr_t::read() const
+  6.06      7.72     1.21                             rv64_fmadd_s(processor_t*, insn_t, unsigned long)
+  5.61      8.84     1.12                             sstatus_proxy_csr_t::read() const
+  5.36      9.91     1.07                             sstatus_csr_t::dirty(unsigned long)
+  5.36     10.98     1.07                             sstatus_csr_t::enabled(unsigned long)
+  4.96     11.97     0.99                             softfloat_mulAddF32
+  4.56     12.88     0.91                             base_status_csr_t::maybe_flush_tlb(unsigned long)
+  3.96     13.67     0.79                             processor_t::legalize_privilege(unsigned long)
+  3.91     14.45     0.78                             mmu_t::load_uint32(unsigned long, bool)
+  3.86     15.22     0.77                             rv64_flw(processor_t*, insn_t, unsigned long)
+  3.61     15.94     0.72                             base_status_csr_t::enabled(unsigned long)
+  3.30     16.60     0.66                             sstatus_proxy_csr_t::unlogged_write(unsigned long)
+  2.80     17.16     0.56                             processor_t::step(unsigned long)
+  2.15     17.59     0.43                             csr_t::write(unsigned long)
+  1.85     17.96     0.37                             csr_t::log_write() const
+  1.35     18.23     0.27                             softfloat_roundPackToF32
+  1.20     18.47     0.24                             basic_csr_t::read() const
+  1.15     18.70     0.23                             base_status_csr_t::adjust_sd(unsigned long) const
+  0.95     18.89     0.19                             approx_fma(float32_t, float32_t, float32_t)
+  0.90     19.07     0.18                             rv64_bne(processor_t*, insn_t, unsigned long)
+  0.75     19.22     0.15                             csr_t::written_value() const
+  0.70     19.36     0.14                             rv64_add(processor_t*, insn_t, unsigned long)
+  0.45     19.45     0.09                             rv64_c_add(processor_t*, insn_t, unsigned long)
+  0.40     19.53     0.08                             rv64_addi(processor_t*, insn_t, unsigned long)
+  0.25     19.58     0.05                             pmpaddr_csr_t::subset_match(unsigned long, unsigned long) const
+  0.20     19.62     0.04                             pmpaddr_csr_t::tor_paddr() const
+  0.15     19.65     0.03                             pmpaddr_csr_t::tor_base_paddr() const
+  0.15     19.68     0.03                             softfloat_countLeadingZeros64
+  0.10     19.70     0.02                             float_csr_t::unlogged_write(unsigned long)
+  0.10     19.72     0.02                             masked_csr_t::unlogged_write(unsigned long)
+  0.10     19.74     0.02                             mmu_t::walk(unsigned long, access_type, unsigned long, bool, bool)
+  0.10     19.76     0.02                             sim_t::step(unsigned long)
+  0.10     19.78     0.02                             f32_mulAdd
+  0.05     19.79     0.01                             rv64_flt_s(processor_t*, insn_t, unsigned long)
+  0.05     19.80     0.01                             rv64_sw(processor_t*, insn_t, unsigned long)
+  0.05     19.81     0.01                             rv64_fsw(processor_t*, insn_t, unsigned long)
+  0.05     19.82     0.01                             rv64_c_mv(processor_t*, insn_t, unsigned long)
+  0.05     19.83     0.01                             basic_csr_t::unlogged_write(unsigned long)
+  0.05     19.84     0.01                             processor_t::trigger_match(trigger_operation_t, unsigned long, unsigned long)
+  0.05     19.85     0.01                             bcd_t::tick()
+  0.05     19.86     0.01                             bus_t::find_device(unsigned long)
+  0.05     19.87     0.01                             mem_t::contents(unsigned long)
+  0.05     19.88     0.01                             mmu_t::refill_tlb(unsigned long, unsigned long, char*, access_type)
+  0.05     19.89     0.01                             mmu_t::store_uint32(unsigned long, unsigned int)
+  0.05     19.90     0.01                             mmu_t::s2xlate(unsigned long, unsigned long, access_type, access_type, bool, bool)
+  0.05     19.91     0.01                             mmu_t::translate(unsigned long, unsigned long, access_type, unsigned int)
+  0.05     19.92     0.01                             sim_t::read_chunk(unsigned long, unsigned long, void*)
+  0.05     19.93     0.01                             sim_t::write_chunk(unsigned long, unsigned long, void const*)
+  0.05     19.94     0.01                             htif_t::run()
+  0.05     19.95     0.01                             clint_t::increment(unsigned long)
+  0.05     19.96     0.01                             pmpaddr_csr_t::napot_mask() const
+  0.05     19.97     0.01                             _init

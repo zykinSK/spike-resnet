@@ -1,0 +1,6 @@
+mode,total,handler,softfloat_inside_handler,wrapper_inside_handler
+stock,222,51,14,0
+fp32,213,57,9,2
+bf16,242,64,10,5
+fp8,204,62,8,9
+zero,180,52,9,0

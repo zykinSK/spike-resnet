@@ -1,0 +1,15 @@
+split,mode,n,correct,changed_vs_wide,wide_fmas,joins
+selection,wide,100,93,0,40551040,0
+selection,narrow,100,34,65,0,0
+selection,block4,100,91,4,0,10141856
+selection,block8,100,91,6,0,5079120
+selection,block16,100,89,4,0,2539560
+selection,block32,100,90,5,0,1323028
+selection,group1,100,34,64,14155776,0
+selection,group2,100,55,45,12976128,0
+selection,group3,100,54,44,12976128,0
+holdout,wide,200,182,0,40551040,0
+holdout,narrow,200,60,135,0,0
+holdout,block8,200,165,23,0,5079120
+holdout,group3,200,83,110,12976128,0
+holdout,group2,200,69,130,12976128,0

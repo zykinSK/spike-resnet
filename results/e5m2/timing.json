@@ -1,0 +1,18 @@
+{
+  "cpu": "Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz",
+  "affinity": [
+    2
+  ],
+  "shuffle_seed": 20261205,
+  "input_count": 1,
+  "sr_seed": 0,
+  "warmup_round": 0,
+  "start_utc": "2026-12-05T06:48:16Z",
+  "sha256": {
+    "work/trends/ordered.elf": "4d940e5627cf10921dea88f57a72231b91c5ebc56e708cebe1279efdeedc61a8",
+    "work/e5/block8.elf": "d150a46bf9d33f92922d69fea55de2727db318256daf1539b3a8aa8d3610f96f",
+    "work/build/spike-stock": "20b4a1f5c9d182aa07632e83cc92d5697d58bfaf6da67177baa34226604a141f",
+    "work/trends/spike-sr": "a2cc2c18d0529ef965ea20dc9073bbf15837c199297f9339173d85614d7d1faa",
+    "work/build/fma-study.elf": "e027a641501337b69dbc8f58b4f0cf484c1263cac8849b558d0013eae6eb31de"
+  }
+}

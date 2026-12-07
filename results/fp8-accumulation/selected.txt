@@ -1,0 +1,2 @@
+Selection rule: highest correct count, then fewer wide operations in the family, then mode name.
+block8 group3

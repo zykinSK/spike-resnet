@@ -1,0 +1,15 @@
+Host CPU: Intel Core i7-10510U
+Host OS: elementary OS 7.1 (Ubuntu 22.04), x86-64
+Host workload timing: wall clock, trace disabled, serial randomized order, 1 warmup and 3 repeats per mode
+Model: pretrained CIFAR ResNet-20, option A shortcuts, batch norm folded into convolutions
+Guest: RV64GC, -mabi=lp64d -O3 -ffp-contract=fast -ffreestanding, 32 MiB simulated RAM
+Spike source: 530af85d83781a3dae31a4ace84a573ec255fefa (v1.1.0)
+Host build: -O2 -g0, scalar instruction groups used by RV64GC
+Sample: seed 2026, balanced, 30 for classification, same first image for serial timing
+Descriptive criterion: zero observed drop in number correctly classified relative to stock; sample resolution 1/30.
+g++ (Ubuntu 12.3.0-1ubuntu1~22.04.2) 12.3.0
+f9af9d5bedab71be9216ec9e95449833f6a41f12a8fa2ee09ba7fc0a01b91e77  work/build/network.elf
+659fd7c22405e281b052e56251eefda063e8654bc453251a29f3137d6385e061  work/build/dot.elf
+255161bf667be48332af8e10198ddb7720ecc8fc9397c351634a92c85d65fdf1  work/build/dot-speed.elf
+20b4a1f5c9d182aa07632e83cc92d5697d58bfaf6da67177baa34226604a141f  work/build/spike-stock
+a6c0ade8f45c6443eea6987b5e671de8f0733210a30235adf888486e68e237a6  work/build/spike-approx

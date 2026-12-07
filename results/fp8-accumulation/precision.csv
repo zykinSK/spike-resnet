@@ -1,0 +1,14 @@
+split,mode,n,correct,changed_vs_wide,fmas_per_image,fp32_acc_fmas,fp32_block_adds
+selection,wide,100,93,0,40551040,40551040,0
+selection,narrow,100,82,18,40551040,0,0
+selection,block4,100,92,3,40551040,0,10141856
+selection,block8,100,94,2,40551040,0,5079120
+selection,block16,100,90,5,40551040,0,2539560
+selection,block32,100,91,4,40551040,0,1323028
+selection,group1,100,86,10,40551040,14155776,0
+selection,group2,100,84,15,40551040,12976128,0
+selection,group3,100,86,12,40551040,12976128,0
+holdout,wide,200,186,0,40551040,40551040,0
+holdout,narrow,200,150,46,40551040,0,0
+holdout,block8,200,184,7,40551040,0,5079120
+holdout,group3,200,157,39,40551040,12976128,0

@@ -1,0 +1,8 @@
+mode,completed,compared_to_host,bitwise_equal_images
+stock,1000,1000,1000
+fp32,1000,1000,1000
+bf16,1000,1000,1000
+fp8,1000,1000,1000
+fp8_acc,1000,1000,1000
+e5m2,1000,1000,1000
+e5m2_acc,1000,1000,1000

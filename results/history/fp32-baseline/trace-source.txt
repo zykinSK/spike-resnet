@@ -1,0 +1,6 @@
+conv
+/home/redstas5000/Документы/ChatGPT/sim/bench/network.c:32
+infer
+/home/redstas5000/Документы/ChatGPT/sim/bench/network.c:47
+main
+/home/redstas5000/Документы/ChatGPT/sim/bench/network.c:114

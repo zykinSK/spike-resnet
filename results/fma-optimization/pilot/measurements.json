@@ -1,0 +1,55 @@
+{
+  "samples": {
+    "total": 7309,
+    "fmadd_instruction": 3257,
+    "arithmetic_inside_fmadd": 473
+  },
+  "observed_shortcut_fraction": 0.5680749988163065,
+  "isolated_ns": {
+    "0": {
+      "baseline": 30.479375,
+      "zero": 31.044520499999997
+    },
+    "50": {
+      "baseline": 24.1189805,
+      "zero": 22.278056
+    },
+    "90": {
+      "baseline": 11.034120000000001,
+      "zero": 7.087464000000001
+    }
+  },
+  "triplet_medians_s": {
+    "baseline": 34.71808660100032,
+    "zero": 34.428523651499745
+  },
+  "paired_speedups": [
+    1.0185579891063443,
+    1.0288638778219745,
+    0.8239436983746653,
+    1.0769288261802057,
+    1.0055518511652861,
+    1.0193463929564777
+  ],
+  "median_paired_speedup": 1.018952191031411,
+  "paired_wins": 5,
+  "holdout_vs_all_narrow": {
+    "wide": {
+      "gained": 38,
+      "lost": 2
+    },
+    "narrow": {
+      "gained": 0,
+      "lost": 0
+    },
+    "block8": {
+      "gained": 36,
+      "lost": 2
+    },
+    "group3": {
+      "gained": 13,
+      "lost": 6
+    }
+  },
+  "guest_fcsr_checks": 1920
+}
