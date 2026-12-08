@@ -9,13 +9,30 @@ extern const float images[];
 #ifdef PACKED_NETWORK
 #include "packed-network.h"
 #else
+#ifndef NATIVE_MXFP4
 extern const float weights[];
+#endif
 #define activation_operand(value) (value)
 #define mark_layer() ((void)0)
 #endif
 static float activations[3][16 * 32 * 32];
-static float padded[16 * 34 * 34];
+#ifdef NATIVE_MXFP4
+#include "mxfp4-network.h"
+#else
+typedef const float *Parameters;
+#if defined(NATIVE_BF16)
+#include "bf16-network.h"
+#else
+#ifdef NATIVE_FP8
+#include "fp8-network.h"
+#define store_operand(value) fp8_pack(value)
+#else
+typedef float Operand;
+#define store_operand(value) (value)
+#endif
+static Operand padded[16 * 34 * 34];
 
+#ifndef NATIVE_FP8
 // In the stochastic experiment the random stream advances once per dynamic FMA.
 // Volatile assembly fixes the order even when the compiler unrolls independent sums.
 static inline float multiply_add(float a,float b,float sum) {
@@ -50,31 +67,48 @@ static inline Reduction begin_sum(float bias) { return bias; }
 static inline void add_term(Reduction *r,float a,float b) { *r = multiply_add(a,b,*r); }
 static inline float finish_sum(Reduction r) { return r; }
 #endif
+#endif
+#endif
+#endif
 
 static void conv(const float *input, int cin, int side, int cout, int stride,
-                 const float **parameters, float *output, int relu) {
+                 Parameters *parameters, float *output, int relu) {
     mark_layer();
-    const int width = side + 2;
-    const int dst = side / stride;
+#ifdef NATIVE_MXFP4
+    mx_conv(input, cin, side, cout, stride, parameters, output, relu);
+#else
     const float *kernel = *parameters;
     const float *bias = kernel + 9 * cin * cout;
     *parameters = bias + cout;
+#ifdef NATIVE_BF16
+    bf16_conv(input, cin, side, cout, stride, kernel, bias, output, relu);
+#else
+    const int width = side + 2;
+    const int dst = side / stride;
     for (int ch = 0; ch < cin; ++ch) {
-        float *plane = padded + ch * width * width;
+        Operand *plane = padded + ch * width * width;
         for (int i = 0; i < width * width; ++i) plane[i] = 0;
         for (int y = 0; y < side; ++y)
             for (int x = 0; x < side; ++x)
-                plane[(y+1)*width+x+1] = activation_operand(input[(ch*side+y)*side+x]);
+                plane[(y+1)*width+x+1] = store_operand(activation_operand(input[(ch*side+y)*side+x]));
     }
     for (int oc = 0; oc < cout; ++oc) {
+#ifdef NATIVE_FP8
+        Operand row[64 * 9];
+        for (int i = 0; i < cin * 9; ++i) row[i] = fp8_pack(kernel[oc * cin * 9 + i]);
+#endif
         for (int y = 0; y < dst; ++y) {
             for (int x = 0; x < dst; ++x) {
                 Reduction acc = begin_sum(bias[oc]);
-                const float *w = kernel + oc * cin * 9;
-                const float *p = padded + stride * (y * width + x);
+#ifdef NATIVE_FP8
+                const Operand *w = row;
+#else
+                const Operand *w = kernel + oc * cin * 9;
+#endif
+                const Operand *p = padded + stride * (y * width + x);
                 for (int ch = 0; ch < cin; ++ch, w += 9, p += width * width) {
                     for (int ky = 0; ky < 3; ++ky) {
-                        const float *r = p + ky * width;
+                        const Operand *r = p + ky * width;
                         add_term(&acc,r[0],w[ky*3]);
                         add_term(&acc,r[1],w[ky*3+1]);
                         add_term(&acc,r[2],w[ky*3+2]);
@@ -85,10 +119,16 @@ static void conv(const float *input, int cin, int side, int cout, int stride,
             }
         }
     }
+#endif
+#endif
 }
 
 static void infer(const float *image, float logits[10]) {
-    const float *params = weights;
+#ifdef NATIVE_MXFP4
+    Parameters params = {packed_weights, layer_biases, 0};
+#else
+    Parameters params = weights;
+#endif
     float *current = activations[0], *mid = activations[1], *next = activations[2];
     int side = 32, cin = 16;
     conv(image, 3, side, cin, 1, &params, current, 1);
@@ -125,11 +165,25 @@ static void infer(const float *image, float logits[10]) {
         pool[c] = activation_operand(s / 64);
     }
     mark_layer();
+#if defined(NATIVE_MXFP4)
+    mx_classifier(&params, pool, logits);
+#elif defined(NATIVE_BF16)
+    bf16_classifier(params, pool, logits);
+#else
+#ifdef NATIVE_FP8
+    Operand packed_pool[64];
+    for (int k = 0; k < 64; ++k) packed_pool[k] = fp8_pack(pool[k]);
+#endif
     for (int c = 0; c < 10; ++c) {
         Reduction s = begin_sum(params[640+c]);
+#ifdef NATIVE_FP8
+        for (int k = 0; k < 64; ++k) add_term(&s,fp8_pack(params[c*64+k]),packed_pool[k]);
+#else
         for (int k = 0; k < 64; ++k) add_term(&s,params[c*64+k],pool[k]);
+#endif
         logits[c] = finish_sum(s);
     }
+#endif
 }
 
 #ifdef RANGE_INPUT
@@ -171,6 +225,9 @@ static int requested_count(void) {
 int main(void) {
     const int count = requested_count();
     if (count <= 0) return 2;
+#ifdef NATIVE_BF16
+    __asm__ volatile ("csrs mstatus,%0" :: "r"(0x600UL) : "memory");
+#endif
 #ifdef PACKED_NETWORK
     unsigned long start=retired_now();
     prepare_weights();

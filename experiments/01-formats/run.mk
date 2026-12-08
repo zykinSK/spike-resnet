@@ -13,3 +13,8 @@ e5m2:
 	$(PY) tests/verify_e5m2.py
 	$(PIN) $(PY) scripts/e5m2/measure_timing.py
 	$(PY) scripts/e5m2/write_report.py
+
+.PHONY: fp8-network
+fp8-network:
+	scripts/vectorization/build-vector.sh
+	$(PY) scripts/e5m2/run-native-fp8.py $(FP8_ARGS)

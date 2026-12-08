@@ -189,6 +189,33 @@ def check_results():
     print('6. Ускорение свёртки, число инструкций, хеши выходов и флаги.')
 
 
+def check_native50():
+    sample = rows('resnet-50-native/sample.csv')
+    require(sample == rows('resnet-1000/sample.csv')[:50], 'выборка новых инструкций')
+    native = rows('resnet-50-native/summary.csv')
+    require(len(native) == len({row['mode'] for row in native}) == 14 and
+            all(int(row['images']) == 50 for row in native), '14 режимов по 50 входов')
+    require(all(int(row['bitwise_logits']) == 500 for row in native if row['mode'] != 'bf16-narrow'),
+            'побитовая сверка 13 сопоставимых режимов')
+    timings = rows('resnet-50-native/timing-summary.csv')
+    runs = rows('resnet-50-native/timing.csv')
+    require(len(timings) == len({row['mode'] for row in timings}) == 7 and len(runs) == 28,
+            'семь серий по две пары')
+    for row in timings:
+        group = [run for run in runs if run['mode'] == row['mode']]
+        require(len(group) == 4 and len({run['cpu'] for run in group}) == 1 and
+                len({run['logits_sha256'] for run in group}) == 1, 'парность замеров новых инструкций')
+        ratios = []
+        for pair in ('1', '2'):
+            measured = sorted((run for run in group if run['pair'] == pair), key=lambda run: run['position'])
+            order = ['old', 'new'] if pair == '1' else ['new', 'old']
+            require([run['path'] for run in measured] == order, 'чередование порядка')
+            by_path = {run['path']: run for run in measured}
+            ratios.append(float(by_path['old']['seconds']) / float(by_path['new']['seconds']))
+        require(math.isclose(median(ratios), float(row['paired_speedup'])), 'медиана парного ускорения')
+    print('Новые инструкции. Проверены 50 входов, 14 режимов и семь парных серий.')
+
+
 def check_presentation():
     folder = root / 'presentation/current'
     namespaces = {
@@ -198,13 +225,17 @@ def check_presentation():
     }
     with zipfile.ZipFile(folder / 'spike-resnet-defense.pptx') as deck:
         require(deck.testzip() is None, 'повреждён файл презентации')
-        expected = set(range(1, 22))
+        expected = set(range(1, 24))
         slide_numbers = {int(m[1]) for name in deck.namelist()
                          if (m := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', name))}
-        require(slide_numbers == expected, 'ожидался 21 слайд')
-        second = ET.fromstring(deck.read('ppt/slides/slide2.xml'))
-        require(len(second.findall('.//c:chart', namespaces)) == 2, 'графики на слайде 2')
-        for speaker, slide_range in [(1, range(1, 10)), (2, range(10, 22))]:
+        require(slide_numbers == expected, 'ожидались 23 слайда')
+        summary = ET.fromstring(deck.read('ppt/slides/slide19.xml'))
+        require(len(summary.findall('.//c:chart', namespaces)) == 2, 'графики результатов на слайде 19')
+        accuracy = ET.fromstring(deck.read('ppt/slides/slide17.xml'))
+        require(len(accuracy.findall('.//c:chart', namespaces)) == 2, 'графики точности на слайде 17')
+        timing = ET.fromstring(deck.read('ppt/slides/slide18.xml'))
+        require(len(timing.findall('.//a:tbl', namespaces)) == 1, 'таблица замеров на слайде 18')
+        for speaker, slide_range in [(1, range(1, 9)), (2, range(9, 24))]:
             script = (folder / f'speaker-{speaker}.md').read_text(encoding='utf-8')
             entries = re.split(r'^## Слайд (\d+)\. ', script, flags=re.MULTILINE)
             require(list(map(int, entries[1::2])) == list(slide_range), 'порядок реплик')
@@ -215,7 +246,7 @@ def check_presentation():
                 narrative = texts[1:texts.index('Источники')] if 'Источники' in texts else texts[1:]
                 require(narrative and all(line in entry for line in narrative),
                         f'текст докладчика для слайда {number}')
-    print('Проверены 21 слайд, два графика на слайде 2 и соответствие текстов заметкам.')
+    print('Проверены 23 слайда, исходные графики, новые таблицы, диаграммы и заметки.')
 
 
 if __name__ == '__main__':
@@ -223,5 +254,6 @@ if __name__ == '__main__':
     check_results()
     check_fp8()
     check_k1000()
+    check_native50()
     check_presentation()
     print('Проверка сохранённых данных завершена. Новые замеры не запускались.')

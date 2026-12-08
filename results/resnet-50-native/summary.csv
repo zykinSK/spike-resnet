@@ -1,0 +1,15 @@
+mode,images,bitwise_logits,bitwise_images,same_class,correct,reference,bitwise_requirement
+bf16-wide,50,500,50,50,48,results/resnet-1000/logits/spike/bf16.npy,required
+bf16-narrow,50,0,0,50,48,results/resnet-1000/logits/spike/bf16.npy,measured
+e4m3fn-wide,50,500,50,50,48,results/resnet-1000/logits/spike/fp8.npy,required
+e4m3fn-narrow,50,500,50,50,38,results/resnet-1000/logits/spike/fp8_acc.npy,measured
+e4m3fn-block8,50,500,50,50,47,results/resnet-1000/logits/host/fp8_block8.npy,measured
+e5m2-wide,50,500,50,50,46,results/resnet-1000/logits/spike/e5m2.npy,required
+e5m2-narrow,50,500,50,50,16,results/resnet-1000/logits/spike/e5m2_acc.npy,measured
+e5m2-block8,50,500,50,50,46,results/resnet-1000/logits/host/e5m2_block8.npy,measured
+mx-bf_bf,50,500,50,50,48,results/resnet-1000/logits/spike/bf16.npy,required
+mx-mx_bf,50,500,50,50,46,results/resnet-1000/logits/host/mx_bf.npy,required
+mx-bf_mx,50,500,50,50,42,results/resnet-1000/logits/host/bf_mx.npy,required
+mx-mx_mx,50,500,50,50,38,results/resnet-1000/logits/host/mx_mx.npy,required
+mx-first_last,50,500,50,50,47,results/resnet-1000/logits/host/first_last.npy,required
+mx-budget,50,500,50,50,47,results/resnet-1000/logits/host/budget.npy,required

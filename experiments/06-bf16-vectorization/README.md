@@ -13,3 +13,18 @@
 **Код и данные.** [Ассемблер](../../src/guest/bf16-vector.S), [скалярный контроль](../../src/guest/bf16-conv.c), [подготовка данных](../../scripts/vectorization/prepare_vector.py), [трасса](../../results/bf16-vectorization/vector-trace.txt), [пять раундов](../../results/bf16-vectorization/vector.csv), [сводка](../../results/bf16-vectorization/summary.json).
 
 **Запуск.** Выполните `make vector` в конце серии. Нужны подготовленные входы, исходные логиты BF16, профилировщик и данные стохастического опыта для общей сводки. Векторная сборка загружается отдельно.
+
+## Полная сеть на BF16-инструкциях
+
+`make bf16-network` запускает ResNet-20 с накоплением BF16 на первых двух изображениях из выборки после `make k1000-prepare`. Для ResNet-56 и ResNet-110 дополнительно нужен `make depth-prepare`.
+
+```sh
+make bf16-network BF16_ARGS='--model 20 --accumulator fp32 --count 8'
+make bf16-network BF16_ARGS='--model 20 --accumulator bf16 --count 8'
+```
+
+Во всех свёртках и классификаторе `fcvt.bf16.s` преобразует операнды в BF16. Режим `fp32` выполняет `vfwmaccbf16.vv` и требует побитового совпадения с сохранёнными логитами. Режим `bf16` преобразует смещение в BF16 и выполняет `vfmacc.vv` с BF16 с помощью Zvfbfa в закреплённой версии Spike. Каждая сумма округляется непосредственно до BF16 в `bf16_mulAdd`. Сложения в residual-связях и усреднение перед классификатором выполняются в FP32.
+
+Перед запуском сети проверяются результат FMA в точке округления и регистр `fflags`. Аргументы `--start`, `--count` и `--vlen` задают диапазон входов и длину вектора. `--output` сохраняет логиты в файл NumPy.
+
+[Код ядра](../../src/guest/bf16-network.S) · [Микротест](../../tests/bf16-fma-guest.c) · [Скрипт запуска](../../scripts/vectorization/run-bf16-network.py)
