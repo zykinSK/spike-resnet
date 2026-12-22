@@ -1,0 +1,8 @@
+core   0: 0x00000000800000d2 (0x0b07888b) fmacc.e4m3.e4m7 a7, a5, a6
+core   0: 0x00000000800000e4 (0x0d07888b) fmacc.e4m3.f16 a7, a5, a6
+core   0: 0x00000000800000ee (0x0f07888b) fmacc.e4m3.bf16 a7, a5, a6
+core   0: 0x00000000800000f6 (0x1107870b) fmacc.e4m3.f32 a4, a5, a6
+core   0: 0x0000000080000114 (0x0ad7060b) fmacc.e4m3.e4m7 a2, a4, a3
+core   0: 0x000000008000011c (0x0cd7060b) fmacc.e4m3.f16 a2, a4, a3
+core   0: 0x0000000080000124 (0x0ed7060b) fmacc.e4m3.bf16 a2, a4, a3
+core   0: 0x000000008000012a (0x10d7078b) fmacc.e4m3.f32 a5, a4, a3

@@ -16,7 +16,7 @@ def digest(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 assert digest('work/data/test.parquet')=='841389e6f2d64f28bf17310e430aebac20ec3ba611a3c5e231dc93c645ce84de'
 previous=np.concatenate([np.load('results/'+p+'.npz')['indices'] for p in
-    ['fp8-accumulation/selection-logits','fp8-accumulation/holdout-logits','mxfp4/holdout-logits']])
+    ['fp8-accumulation/selection-logits','fp8-accumulation/holdout-logits','resnet-1000/excluded']])
 assert len(np.unique(previous))==500
 t=pq.read_table('work/data/test.parquet')
 labels=np.asarray(t['label'])

@@ -1,0 +1,8 @@
+mode,scalar_fmadd_sites,pack_sites,custom_mac_sites,funct7
+stock,100,0,0,
+hook,100,0,0,
+legacy,0,8,100,2
+e4m7,0,8,100,5
+f16,0,8,100,6
+bf16,0,8,100,7
+f32,0,8,100,8

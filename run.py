@@ -17,17 +17,31 @@ ACTIONS = [
     ("Подготовить окружение и собрать Spike (нужен интернет)", "setup"),
     ("Сравнить форматы FP32, BF16 и FP8", "formats"),
     ("Проверить точность накопления", "accumulation"),
-    ("Исследовать сжатие весов MXFP4", "mxfp4"),
-    ("Измерить затраты симулятора", "cost"),
-    ("Проверить оптимизацию FMA", "fma"),
-    ("Проверить векторизацию BF16", "vector"),
+    ("Сравнить сочетания множителей и накопителей", "e5m2-cross"),
+    ("Проследить округление E5M2", "e5m2-bits"),
+    ("Запустить ResNet-20 на FP8", "fp8-network"),
+    ("Проверить арифметику xfp12 на CPU", "fp12-check"),
     ("Сравнить E4M3FN и E5M2", "e5m2"),
-    ("Повторить все основные серии (длительный запуск)", "reproduce"),
+    ("Повторить formats, accumulation и e5m2 (длительный запуск)", "reproduce"),
     ("Запустить ResNet-20 на 1 000 изображений (длительный запуск)", "k1000"),
     ("Проверить результаты для сетей разной глубины", "depth-verify"),
     ("Собрать архивы в dist/", "package"),
     ("Демонстрация для защиты", "demo"),
+    ("Расширенная проверка сохранённых результатов", "verify"),
+    ("Проверить подбор ширины накопителя", "acc-width-verify"),
+    ("Проверить семь режимов Spike", "spike-isa-verify"),
+    ("Проверить точность и время xfp12", "fp12-verify"),
+    ("Показать инструкции xfp8 после k1000-prepare", "spike-isa-demo"),
+    ("Показать xfp12 и ResNet-20 после setup", "fp12-demo"),
 ]
+
+MENU_SECTIONS = {
+    "smoke": "Запуск и подготовка",
+    "formats": "Основные эксперименты",
+    "k1000": "Серии ResNet",
+    "package": "Материалы для защиты",
+    "verify": "Проверка данных и демонстрации инструкций",
+}
 
 
 def run_one_image(mode="bf16"):
@@ -52,6 +66,8 @@ def main():
     while True:
         print("\nSpike и ResNet\n")
         for number, (label, target) in enumerate(ACTIONS, start=1):
+            if target in MENU_SECTIONS:
+                print(MENU_SECTIONS[target])
             command = f"  [make {target}]" if target else ""
             print(f"{number:2}. {label}{command}")
         print(" 0. Выход\n\nПодготовка и повторные измерения обновляют файлы в results/.")

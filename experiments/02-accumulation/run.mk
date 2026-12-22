@@ -11,3 +11,4 @@ accumulation:
 	$(PIN) scripts/accumulation/time-sr.sh
 	scripts/build/build-guest.sh fma-study
 	$(PIN) $(PY) scripts/accumulation/time_sr_guest.py
+	$(PY) scripts/accumulation/plot_stochastic.py

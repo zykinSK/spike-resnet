@@ -1,0 +1,17 @@
+{
+  "cpu": 2,
+  "revision": "5d6a5a45bbd7f1065737ae48fda93f6a7dbf8381",
+  "model": "Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz",
+  "sha256": {
+    "work/trends/vector/spike": "bc8950af0009689d73957b754f831bfc5d63ac5d8d2c28e463820880abf1ea51",
+    "work/fp12/vs-fp32/xfp12.so": "6429cb6e69a6779a3069c70ddcb2fdd4f8df96af299ef049d21755f258d01ab4",
+    "work/fp12/vs-fp32/network.dtb": "325fa50238b02178d2218062b43cb8b09e7121e87d9eb9a08a23a42e2ba2ed3e",
+    "work/fp12/vs-fp32/fp32.elf": "82ca9632022f4c06bd2e9ed51dfd9cb7bf8d926531d06ed48b44c6716e1a7a7a",
+    "work/fp12/vs-fp32/xfp12.elf": "4ff62ddd5cd5ad427e3757d5ef01ce83a634c7fa4a51311bf3d682caf5a26003",
+    "src/guest/network.c": "6d1c180bfea95b3cb39ca2e7e9a23d421a8edcdddf8e6ce034694394013075e8",
+    "work/k1000/blobs.S": "88408134cd85bdcc1ef0a4721578a1d5367e068799f66c9ffb5a3bb0a81ecd03",
+    "src/guest/measure-network.c": "c0633fec5d2ed0a0aa089803b1f13cd371c10acd5c9a11441ba5de5bde13f2b6",
+    "src/spike/fp12-fma.h": "4cd798edce4a1e368aaf8eb41000ab26cd24146ba722b5d579dd25368964ff97",
+    "src/spike/fp12-extension.cc": "862b11b01c3ebca3ba378a8c4c2cf1b4b8a73295b73e5810fa3d803047a15502"
+  }
+}

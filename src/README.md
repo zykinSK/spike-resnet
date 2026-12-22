@@ -1,14 +1,7 @@
-# Программы и вычислительные ядра
+# Исходный код
 
-[Сборка скалярных программ](../scripts/build/build-guest.sh) использует [точку входа](guest/start.S), [компоновку](guest/link.ld) и [вывод](guest/output.h).
+- [guest](guest/) содержит [прямой проход ResNet](guest/network.c) для RISC-V и реализации [FP8](guest/fp8-network.h) и [FP12](guest/fp12-network.h). Общий исходник сети сохранён в версии, хеш которой записан при измерениях. Доступные режимы задают [сценарии сборки](../experiments/README.md).
+- [spike](spike/README.md) содержит обработчики инструкций и правила округления.
+- [host](host/) содержит эталоны для расчёта на хосте.
 
-| Задача | Реализация |
-|---|---|
-| Полная сеть | [network.c](guest/network.c), [загрузка упакованных весов](guest/packed-network.h) |
-| Скалярное произведение и сумма | [dot.c](guest/dot.c), [sum-ones.c](guest/sum-ones.c), [проверка блоков](guest/block-check.c) |
-| Проверка и измерение FMA | [флаги](guest/fma-flags.c), [микротест RISC-V](guest/fma-study.c), [тест функции на хосте](host/handler-density.cpp) |
-| Численное воспроизведение на хосте | [суммы по слоям](host/layer-precision.cpp), [стохастика](host/stochastic.cpp), [стоимость округления](host/sr-cost.cpp) |
-| Представление весов | [свёртка MXFP4](guest/mxfp4-conv.c) |
-| Векторизация | [ядро BF16](guest/bf16-conv.c), [ассемблер RISC-V](guest/bf16-vector.S) |
-
-[Обработка арифметики внутри Spike](spike/README.md).
+[Протокол экспериментов](../docs/reproduction.md)

@@ -1,0 +1,36 @@
+{
+  "revision": "5d6a5a45bbd7f1065737ae48fda93f6a7dbf8381",
+  "cpu": 2,
+  "cpu_model": "Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz",
+  "sha256": {
+    "work/trends/vector/spike": "bc8950af0009689d73957b754f831bfc5d63ac5d8d2c28e463820880abf1ea51",
+    "results/acc-width/selection.npz": "b13b2fe3f773fba247a5f0668ba8a1c213d81a44c74ab696397582838cf2f2f9",
+    "src/guest/fp8-network.h": "043ad39e75b0a383b29b251e53edfd174461eef12f25609ffe00414f4b12eeff",
+    "src/spike/fp8-accumulator.h": "27e5b36fccef96a78cf27e2d41c65318c5287d3cbaf5709b391dcec331d2f2d1",
+    "src/spike/fp8-encoding.h": "cc0725068f998068828421989334671e6f9add7c6039373e7ce3e8bfecdbb94c",
+    "src/spike/fp8-extension.cc": "b6cc26b4e9851b0476b56ca7d98f468a949d159be9917070fe529dac64ef8444",
+    "work/spike-isa/bf16.elf": "0856e58a77d44c99a771292706a0edd6068d3532db3aaa1481405e1cafb753e7",
+    "work/spike-isa/e4m7.elf": "d4596fd92d9a96ca2621411c80ea3bd8444b2e09e3490e02535ae59be60f9bb0",
+    "work/spike-isa/f16.elf": "4598a0f1b3f7b669a3a73604374ac7163bf09f06cfa88970bc1cc6d27502e0ed",
+    "work/spike-isa/f32.elf": "c1b21bd5f1d28c14a3cad62ceefb24e2dcc188fea90f7a7c9f79bcd279373730",
+    "work/spike-isa/legacy.elf": "3066c9b72a146790ffdaa80200864f272235dd1adc3b5b6c4b6843f7e6bc953f",
+    "work/spike-isa/run.dtb": "325fa50238b02178d2218062b43cb8b09e7121e87d9eb9a08a23a42e2ba2ed3e",
+    "work/spike-isa/scalar.elf": "82ca9632022f4c06bd2e9ed51dfd9cb7bf8d926531d06ed48b44c6716e1a7a7a",
+    "work/spike-isa/spike-hook": "fd8df2fab0b6ebc27d6db84b9ee2af2a406d3cd6f26493fc4e2592410751d5f7",
+    "work/spike-isa/xfp8.so": "95bef069808c3924e02e5dfba9569a1fb3ffd6f95eb2e977ceb7f6738c018065"
+  },
+  "seed": 20261220,
+  "warmup_row": 10,
+  "measured_rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ]
+}

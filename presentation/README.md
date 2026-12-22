@@ -1,8 +1,7 @@
-# Материалы для защиты
+# Материалы защиты
 
-- Презентация на 23 слайда в [PowerPoint с заметками докладчиков](current/spike-resnet-defense.pptx) и [PDF](current/spike-resnet-defense.pdf).
-- [Текст первого докладчика](current/speaker-1.md), слайды 1–8.
-- [Текст второго докладчика](current/speaker-2.md), слайды 9–23.
-- [Порядок защиты](current/README.md) и [итоговый отчёт](../docs/final-report.md).
+[Презентация PowerPoint](current/spike-resnet-defense.pptx) · [Слайды PDF](current/spike-resnet-defense.pdf) · [Доклад Word](current/spike-talk.docx) · [Доклад PDF](current/spike-talk.pdf)
 
-Отдельный архив `dist/spike-conference.zip` содержит PowerPoint, PDF и оба текста. Архив `dist/spike-project.zip` добавляет к ним исходники, данные и отчёт.
+[План по слайдам](current/README.md) · [Первый докладчик](current/speaker-1.md) · [Второй докладчик](current/speaker-2.md) · [Научный отчёт](../docs/final-report.md)
+
+Команда `make package` из корня проекта собирает содержимое `current/` в `dist/spike-conference.zip`.

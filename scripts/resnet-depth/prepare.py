@@ -57,15 +57,8 @@ for d,h in [(56,'4bfd97631478d6b638d2764fd2baff3edb1d7d82252d54439343b6596b9b536
             '-march=rv64gc','-mabi=lp64d','-mcmodel=medany','-msmall-data-limit=0','-mno-relax','-O3',
             '-ffp-contract=fast','-ffreestanding','-nostdlib','-DRANGE_INPUT',f'-DBLOCKS_PER_STAGE={n}',*extra,
             '-I'+str(p),'-T','src/guest/link.ld','src/guest/start.S','src/guest/network.c',p/'blobs.S','-o',p/(name+'.elf')],check=True)
-    size={}
-    for mode in ['bf16','mx_bf','first_last']:
-        total=0
-        for i,(a,b) in enumerate(zip(arrays[::2],arrays[1::2])):
-            total+=4*b.numel()
-            total+=2*a.numel() if mode=='bf16' or (mode=='first_last' and i in (0,d-1)) else len(a)*17*((a[0].numel()+31)//32)
-        size[mode]=total
     models[d]=dict(url=base+f.name,sha256=h,weights=sha(p/'weights.bin'),parameters=sum(a.numel() for a in model.parameters()),
-        fma=40551040+(n-3)*6*2359296,bytes=size,elf={k:sha(p/(k+'.elf')) for k in ('network','block8')})
+        fma=40551040+(n-3)*6*2359296,elf={k:sha(p/(k+'.elf')) for k in ('network','block8')})
 files=['work/k1000/images.bin','results/resnet-1000/sample.csv','work/k1000/network.elf','work/build/spike-stock',
-       'work/build/spike-approx','work/extensions/spike-baseline','work/extensions/spike-zero']
+       'work/build/spike-approx']
 (out/'manifest.json').write_text(json.dumps(dict(models=models,files={p:sha(p) for p in files}),indent=2)+'\n')

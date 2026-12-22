@@ -30,8 +30,14 @@ static inline float fp8_unpack(Operand value) {
     return fp32_value(dest);
 }
 
+#ifndef FP8_WIDE_OP
+#define FP8_WIDE_OP FP8_FMA_WIDE
+#elif FP8_FORMAT != FP8_E4 || FP8_WIDE_OP < FP8_ACC_E4M7 || FP8_WIDE_OP > FP8_ACC_F32
+#error "Explicit accumulator requires E4M3FN and a valid custom funct7"
+#endif
+
 static inline unsigned fp8_fma_wide(Operand a, Operand b, unsigned acc) {
-    __asm__ (FP8_INSN(FP8_FMA_WIDE) "%0,%1,%2" : "+r"(acc) : "r"((unsigned)a), "r"((unsigned)b));
+    __asm__ (FP8_INSN(FP8_WIDE_OP) "%0,%1,%2" : "+r"(acc) : "r"((unsigned)a), "r"((unsigned)b));
     return acc;
 }
 

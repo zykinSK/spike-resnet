@@ -1,0 +1,19 @@
+{
+  "results/fp12/accuracy.json": "128bc4f0fbed7d4bac5221b6164eb331f59bac1951c70648045f061e04dae338",
+  "results/fp12/benchmark.json": "4c33c58fca7763704beab55c9b455f0269eb455197fa26186b084cf89528e702",
+  "results/fp12/runs.csv": "c6f8913b94354976aed8021f0d7440113b1b28990ccd39156e894d436e207550",
+  "results/fp12/micro.csv": "883586d7adb189b8b39251a680dd9a10868748fd36965f6f393930ac3b69cb08",
+  "results/fp12/selection.npz": "c1b8bded038f13eb5a868f9e836cc86f1715acd195dbad5dacec95716ef37aa9",
+  "results/fp12/holdout.npz": "0d46067dd4800745e5d29fffaf88fed440932224a8c4996c23089c86afc16c5f",
+  "results/fp12/confirmation.npz": "93262cf5ffaae284fe27b564f62d7233855031990d9071c549591850d70da5c0",
+  "results/fp12/exploratory.npz": "747fca035fca3a7b250dd1bdfeb67b97a5c4c69fe13dcee80c8285fa2ce933bc",
+  "results/spike-isa/operands.npz": "d1fbfc10ea82512866c4c411d832e97bbd63addb252abea3cfa87a32c80c43c6",
+  "tests/fp12-exact.cpp": "200a7e5a3b7b1167d20d899a40be6afc8eae4e737d33a16abc3cf9e44a6a9197",
+  "tests/fp12-cost.cpp": "c2d5b2a8712d15cf70d156820d5b9ec4a7118541f7adc1fcd7a61911714b153b",
+  "src/spike/fp8-accumulator.h": "27e5b36fccef96a78cf27e2d41c65318c5287d3cbaf5709b391dcec331d2f2d1",
+  "scripts/acc-width/run.py": "35143c5dd76091c7a44f7b83f73122460952e260d606af3384508f5702fe2099",
+  "scripts/fp12/accuracy.py": "036c63f293878b2719506f52fee49b1c69571666de14012370f81798f311991d",
+  "scripts/fp12/benchmark.py": "41051f827e400028c806d1a68201fbdeacd1053ea7136a800611968da40f9c82",
+  "scripts/fp12/micro.py": "dd87a4e862e7556109c3178fbf2acf2ad5a134e3ba8606cd56121abb5ed26e8b",
+  "scripts/fp12/complete.py": "048c8c58e0fd4892f2d8a34e6311522872c70d9bc9bc9ac1e9fe8372934db4d0"
+}

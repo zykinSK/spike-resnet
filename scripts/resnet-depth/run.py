@@ -1,17 +1,17 @@
 """Run the priority experiments in stages. Complete batches survive interruptions."""
 import concurrent.futures as cf
-import csv,hashlib,json,multiprocessing as mp,os,random,runpy,subprocess,sys,time
+import hashlib,json,multiprocessing as mp,os,runpy,subprocess,sys,time
 from pathlib import Path
 import numpy as np
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mxfp4"))
-from mxfp4_codec import pack,unpack,bf16
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "accumulation"))
+from reference_formats import ReferenceFormat
 
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
 w=Path('work/depth')
 out=Path('results/resnet-depth')
 depths=(56,110)
-modes=('stock','bf16','fp8','e5m2','mx_bf','first_last','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8')
+modes=('stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8')
 guest=('stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp32')
 env=dict(os.environ,PATH=str(root/'work/tools/usr/bin')+':'+os.environ['PATH'])
 deadline=int((w/'deadline').read_text()) if (w/'deadline').exists() else 0
@@ -25,17 +25,7 @@ def atomic(p,data):
     tmp.replace(p)
 def say(*args):
     print(time.strftime('%F %T'),*args,flush=True)
-cache={}
-class Formats:
-    def __init__(self,d,m):
-        self.d,self.m=d,m
-    def prepare(self,i,k,x):
-        if self.m=='stock':
-            return np.ascontiguousarray(k),np.ascontiguousarray(x)
-        if (self.d,i) not in cache:
-            cache[self.d,i]=(unpack(pack(k),k.shape[1]),bf16(k))
-        wide=self.m=='bf16' or (self.m=='first_last' and i in (0,self.d-1))
-        return cache[self.d,i][int(wide)],bf16(x)
+references = {(d,m): ReferenceFormat(m) for d in depths for m in ('stock','bf16')}
 
 def host_task(job):
     d,m,i=job
@@ -43,11 +33,10 @@ def host_task(job):
     if p.exists() or remaining()<=0:
         return
     api=apis[m.startswith('e5')]
-    special=m in ('stock','bf16','mx_bf','first_last')
     narrow=m.endswith(('_acc','_block8'))
     counts=dict.fromkeys([0,1,2,3,4,"joins"],0)
     v=api['network'](images[i:i+10],narrow,block_size=8 if m.endswith('_block8') else None,
-        formats=Formats(d,m) if special else None,blocks_per_stage=(d-2)//6,parameters=params[d],counts=counts)[int(narrow)]
+        formats=references.get((d,m)),blocks_per_stage=(d-2)//6,parameters=params[d],counts=counts)[int(narrow)]
     assert sum(counts[g] for g in range(5))==meta['models'][str(d)]['fma']
     assert v.shape==(10,10) and np.isfinite(v).all(),job
     atomic(p,v.astype('<f4').tobytes())
@@ -67,10 +56,10 @@ def host():
             if remaining()<=0:
                 break
 
-def command(d,m,start,count,exe=None):
+def command(d,m,start,count):
     base=Path('work/k1000') if d==20 else w/str(d)
     elf=base/('block8.elf' if m.endswith('_block8') else 'network.elf')
-    exe=exe or 'work/build/spike-'+('stock' if m=='stock' else 'approx')
+    exe='work/build/spike-'+('stock' if m=='stock' else 'approx')
     flag=m.replace('_block8','_acc')
     return [exe,'--isa=rv64gc','-m32',elf,str(count),str(start)],dict(env,SPIKE_APPROX_FMA=flag)
 def reference(d,m,i):
@@ -112,53 +101,6 @@ def guests(phase):
         for _ in pool.map(guest_task,jobs):
             pass
 
-def timing():
-    import signal
-    resumed=[]
-    signal.signal(signal.SIGCONT,lambda *_: resumed.append(True))
-    def supply():
-        return ','.join(p.read_text().strip() for p in sorted(Path('/sys/class/power_supply').glob('*/online'))) or 'unknown'
-    def suspended():
-        return time.clock_gettime(time.CLOCK_BOOTTIME)-time.monotonic()
-    cpu=min(os.sched_getaffinity(0))
-    os.sched_setaffinity(0,{cpu})
-    rng=random.Random(20261206)
-    p=out/'timing.csv'
-    prev=list(csv.DictReader(p.open())) if p.exists() else []
-    done={(int(r['round']),int(r['depth']),r['build']) for r in prev}
-    with p.open('a',newline='') as f:
-        writer=csv.writer(f)
-        if not prev:
-            writer.writerow(['round','depth','build','position','cpu','seconds','sha256','utc','power_online'])
-        for r in range(5):
-            order=[20,56,110]
-            rng.shuffle(order)
-            for d in order:
-                builds=['baseline','zero']
-                if (r+d//2)%2:
-                    builds.reverse()
-                for pos,b in enumerate(builds):
-                    if (r,d,b) in done:
-                        continue
-                    if remaining()<=0:
-                        return
-                    cmd,runenv=command(d,'stock',0,1,'work/extensions/spike-'+b)
-                    while True:
-                        if remaining()<=0:
-                            return
-                        resumed.clear()
-                        power=supply()
-                        sleep_before=suspended()
-                        start=time.perf_counter()
-                        raw=subprocess.check_output(cmd,env=runenv,timeout=max(1,remaining()))
-                        elapsed=time.perf_counter()-start
-                        if not resumed and abs(suspended()-sleep_before)<0.5 and supply()==power:
-                            break
-                        say('Discard interrupted timing and retry',r,d,b,elapsed)
-                    assert raw==reference(d,'stock',0),(d,b)
-                    writer.writerow([r,d,b,pos,cpu,elapsed,hashlib.sha256(raw).hexdigest(),time.strftime('%FT%TZ',time.gmtime()),power])
-                    f.flush()
-                    say('timing',r,d,b,elapsed)
 if __name__=='__main__':
     meta=json.loads((out/'manifest.json').read_text())
     for p,h in meta['files'].items():
@@ -172,8 +114,6 @@ if __name__=='__main__':
     assert remaining()>0,'Time limit reached'
     if phase=='host':
         host()
-    elif phase=='timing':
-        timing()
     elif phase in ('pilot','extend'):
         guests(phase)
     else:

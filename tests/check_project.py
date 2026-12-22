@@ -1,10 +1,12 @@
 """Offline consistency checks for the saved experiment bundle. Standard library only."""
 import csv
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
 import re
 from statistics import median
+import struct
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 import zipfile
@@ -44,16 +46,43 @@ def check_links():
             if not target.is_relative_to(root) or not target.exists():
                 missing.append(f'{doc.relative_to(root)} → {raw}')
     require(not missing, '\n'.join(missing))
-    sections = sorted((root / 'experiments').glob('[0-9][0-9]-*'))
-    require([p.name[:2] for p in sections] == [f'{i:02}' for i in range(1, 7)],
-            'ожидалось шесть разделов')
-    campaigns = [root / 'experiments' / folder for folder in ('resnet-1000', 'resnet-depth')]
-    for section in sections + campaigns:
-        require((section / 'README.md').is_file(), section)
-        recipe = (section / 'run.mk').read_text()
+    print(f'Проверены локальные ссылки в {len(files)} файлах Markdown.')
+
+
+def check_experiments():
+    experiments = root / 'experiments'
+    sections = sorted(experiments.glob('[0-9][0-9]-*'))
+    require([p.name for p in sections] == ['01-formats', '02-accumulation'],
+            'нет основных разделов FP8')
+    required = {
+        'e5m2': {'e5m2', 'fp8-network', 'e5m2-cross', 'e5m2-bits'},
+        'acc-width': {'acc-width', 'acc-width-verify'},
+        'spike-isa': {'spike-isa', 'spike-isa-demo', 'spike-isa-verify'},
+        'fp12': {'fp12-check', 'fp12-demo', 'fp12-study', 'fp12-verify', 'fp12-vs-fp32'},
+        'resnet-1000': {'k1000', 'k1000-prepare'},
+        'resnet-depth': {'depth-prepare', 'depth-start', 'depth-verify'},
+    }
+    index = (experiments / 'README.md').read_text(encoding='utf-8')
+    folders = {p.parent.name for p in experiments.glob('*/run.mk')}
+    folders.update(p.name for p in sections)
+    require(required.keys() <= folders, f'нет разделов {sorted(required.keys() - folders)}')
+    owners = {}
+    for folder in sorted(folders):
+        section = experiments / folder
+        require(f']({folder}/README.md)' in index, f'нет ссылки на {folder} в карте экспериментов')
+        for filename in ('README.md', 'run.mk'):
+            require((section / filename).is_file(), section / filename)
+        recipe = (section / 'run.mk').read_text(encoding='utf-8')
+        targets = re.findall(r'^([\w-]+):(?!=)', recipe, re.MULTILINE)
+        require(targets, f'нет команд в {section}/run.mk')
+        missing_targets = required.get(folder, set()).difference(targets)
+        require(not missing_targets, f'{folder}: нет команд {sorted(missing_targets)}')
+        for target in targets:
+            require(target not in owners, f'команда {target} повторяется в {owners.get(target)} и {folder}')
+            owners[target] = folder
         for path in re.findall(r'(?:scripts|tests)/(?:[\w.-]+/)*[\w.-]+', recipe):
             require((root / path).is_file(), path)
-    print(f'Документация и команды основной и расширенных серий проверены ({len(files)} Markdown-файлов).')
+    print(f'Проверены {len(folders)} разделов и {len(owners)} команд экспериментов.')
 
 
 def check_fp8():
@@ -102,6 +131,8 @@ def check_k1000():
             'баланс классов')
     require(all((a['index'],a['label']) == (b['index'],b['label']) for a,b in zip(sample,pred)),
             'порядок входов')
+    require(len({r['mode'] for r in scores if r['engine'] == 'host'}) == 22,
+            'ожидалось 22 конфигурации на хосте')
     for r in scores:
         key = r['engine'] + '_' + r['mode']
         correct = sum(p[key] == p['label'] for p in pred)
@@ -114,6 +145,128 @@ def check_k1000():
         require(0 <= int(r['bitwise_equal_images']) == int(r['compared_to_host']) <=
                 int(r['completed']) <= 1000, r['mode'])
     print('Независимая выборка из 1 000 входов. Проверены баланс, предсказания и объём сверки.')
+
+
+def check_stem_trace():
+    def decode(byte):
+        sign = -1 if byte & 128 else 1
+        exponent = (byte >> 2) & 31
+        fraction = byte & 3
+        units = ((4 + fraction) << (exponent - 1)) if exponent else fraction
+        return Fraction(sign * units, 65536)
+
+    grid = {code: decode(code) for code in range(256) if (code & 127) < 124}
+    trace = rows('e5m2/bits/stem-flip.csv')
+    require(len(trace) == 27, 'длина свёртки')
+    narrow = exact = Fraction(float(trace[0]['before']))
+    error = Fraction(0)
+    for step, row in enumerate(trace, 1):
+        product = grid[int(row['x8'], 2)] * grid[int(row['w8'], 2)]
+        require(product == float(row['product']) and narrow == float(row['before']),
+                f'вход FMA на шаге {step}')
+        raw = narrow + product
+        nearest = min(grid, key=lambda code: (abs(grid[code] - raw), code & 1))
+        require(nearest == int(row['after8'], 2) and grid[nearest] == float(row['after']),
+                f'округление E5M2 на шаге {step}')
+        narrow = grid[nearest]
+        exact += product
+        error += Fraction(float(row['error']))
+        require(error == narrow - exact, f'накопленная ошибка на шаге {step}')
+    require(narrow < 0 < exact == float(trace[-1]['wide']), 'смена знака перед ReLU')
+    print('Проверены 27 шагов E5M2, сумма ошибок и смена знака перед ReLU.')
+
+
+def check_fp8_decision():
+    pred = rows('resnet-1000/predictions.csv')
+    cross = rows('e5m2/bits/cross.csv')
+    depth = rows('resnet-depth/predictions.csv')
+    require(len(pred) == len(cross) == len(depth) == 1000, 'объём сравнения FP8')
+    for base, pair, model in zip(pred, cross, depth):
+        require(all(base[key] == pair[key] == model[key] for key in ('index', 'label')),
+                'порядок входов при сравнении FP8')
+        require(pair['e4_e4'] == base['spike_fp8_acc'] and
+                pair['e5_e5'] == base['spike_e5m2_acc'], 'контрольные режимы FP8')
+        require(all(0 <= int(pair[key]) < 10 for key in ('e4_e5', 'e5_e4')),
+                'класс в перекрёстном опыте FP8')
+    counts = {key: sum(row[key] == row['label'] for row in cross)
+              for key in ('e4_e4', 'e4_e5', 'e5_e4', 'e5_e5')}
+    require(counts == {'e4_e4': 799, 'e4_e5': 343, 'e5_e4': 764, 'e5_e5': 286},
+            'результаты перекрёстного опыта FP8 не совпадают с отчётом')
+    print('Перекрёстный опыт FP8, верно из 1 000 (множители_сумма):', counts)
+
+    scores = {(row['depth'], row['mode']): int(row['correct'])
+              for row in rows('resnet-depth/accuracy.csv')}
+    modes = ('fp8', 'e5m2', 'fp8_block8', 'e5m2_block8', 'fp8_acc', 'e5m2_acc')
+    losses = {mode: [] for mode in modes}
+    for size in ('20', '56', '110'):
+        for mode in ('stock', *modes):
+            key = f'r{size}_{mode}'
+            correct = sum(row[key] == row['label'] for row in depth)
+            require(correct == scores[size, mode], f'точность {key}')
+            if mode != 'stock':
+                losses[mode].append(scores[size, 'stock'] - correct)
+    worst = {mode: max(values) for mode, values in losses.items()}
+    require([worst[mode] for mode in modes] == [6, 12, 13, 26, 112, 707],
+            'изменились худшие потери FP8, пересмотрите вывод отчёта')
+    print('Среди шести исходных схем FP8 наименьшая худшая потеря у E4M3FN с FP32 — 0,6 п.п.')
+
+
+def check_acc_width():
+    data = rows('acc-width/summary.csv')
+    expected = {'selection': (1000, 26), 'holdout': (3000, 7), 'confirmation': (5500, 3)}
+    manifest = load('acc-width/manifest.json')
+    require(len(data) == 108, 'число строк серии накопителей')
+    eligible = None
+    for split, (n, count) in expected.items():
+        group = [r for r in data if r['split'] == split]
+        formats = {'-'.join(map(str, spec)) for spec in manifest[split]}
+        scores = {(r['format'], r['depth']): int(r['correct']) for r in group}
+        require(len(formats) == count and len(group) == count * 3 and
+                set(scores) == {(f, d) for f in formats for d in ('20', '56', '110')}, split)
+        passed = set()
+        for fmt in formats:
+            parts = [r for r in group if r['format'] == fmt]
+            losses = [scores['0-8-23', r['depth']] - int(r['correct']) for r in parts]
+            ok = 100 * max(losses) <= n
+            for r, loss in zip(parts, losses):
+                require(int(r['n']) == n and int(r['broken']) - int(r['fixed']) == loss
+                        and int(r['pass_1pp']) == ok and float(r['loss_pp']) == round(100*loss/n, 4),
+                        f'{split} {fmt} ResNet-{r["depth"]}')
+            if ok and fmt != '0-8-23':
+                passed.add(fmt)
+        eligible = passed if eligible is None else eligible & passed
+        if split == 'holdout':
+            require('4-5-5' not in passed and '4-4-7' in eligible, 'проверка E5M5 и E4M7')
+        if split == 'confirmation':
+            require([scores['0-8-23', d] - scores['4-4-7', d] for d in ('20', '56', '110')]
+                    == [6, 11, 20] and '4-4-7' in eligible, 'финальный результат E4M7')
+    print('Подбор накопителя. E4M7 прошёл порог 1 п.п. на всех трёх этапах.')
+
+
+def check_spike_isa():
+    modes = {'stock', 'hook', 'legacy', 'f32', 'bf16', 'f16', 'e4m7'}
+    runs = rows('spike-isa/runs.csv')
+    trials = {(int(r['row']), r['mode']): r for r in runs}
+    require(len(runs) == 77 and set(trials) == {(i,m) for i in range(11) for m in modes},
+            'полнота раундов Spike')
+    for i in range(11):
+        require(len({trials[i,m]['logits_hex'] for m in ('hook','legacy','f32')}) == 1,
+                f'несовпадение широкой суммы FP32 на входе {i}')
+        require(all(int(trials[i,m]['warmup']) == (i == 10) and
+                    len(bytes.fromhex(trials[i,m]['logits_hex'])) == 40 for m in modes),
+                f'прогрев и длина логитов на входе {i}')
+    summary = rows('spike-isa/summary.csv')
+    require({s['mode'] for s in summary} == modes, 'семь режимов Spike')
+    for s in summary:
+        mode = s['mode']
+        ns = [int(trials[i,mode]['elapsed_ns']) for i in range(10)]
+        ratios = [int(trials[i,'hook']['elapsed_ns']) / t for i,t in enumerate(ns)]
+        require(float(s['hook_over_mode_median']) == round(median(ratios),5) and
+                float(s['median_s']) == round(median([t / 1e9 for t in ns]),6),
+                f'время и парное ускорение {mode}')
+    require(sum(int(r['bitwise']) for r in rows('spike-isa/isa.csv')) == 2383884,
+            'граничные тесты четырёх инструкций')
+    print('Проверены семь режимов Spike, парные ускорения и совпадение трёх реализаций FP32-суммы.')
 
 
 def check_results():
@@ -131,93 +284,24 @@ def check_results():
     print(f'1. Предсказания и медианы времени в пяти режимах, входов {len(pred)}.')
 
     precision = {r['mode']: r for r in rows('fp8-accumulation/precision.csv') if r['split'] == 'holdout'}
-    ext = load('fma-optimization/pilot/measurements.json')
-    for mode, change in ext['holdout_vs_all_narrow'].items():
-        delta = int(precision[mode]['correct']) - int(precision['narrow']['correct'])
-        require(delta == change['gained'] - change['lost'], f'изменения классов {mode}')
-    trends = load('bf16-vectorization/summary.json')
+    require({k: (int(v['n']), int(v['correct'])) for k, v in precision.items()} ==
+            {'wide': (200, 186), 'narrow': (200, 150), 'block8': (200, 184), 'group3': (200, 157)},
+            'точность накопления на контрольной выборке')
     sr = rows('stochastic-rounding/sr-accuracy.csv')
-    require([int(r['correct']) for r in sr if r['mode'].startswith('seed')] == trends['correct'],
-            'стохастическое округление')
+    require([r['mode'] for r in sr] == ['rne'] + [f'seed{i}' for i in range(5)],
+            'режимы округления')
+    for r in sr:
+        require(int(r['correct']) == int(sr[0]['correct']) + int(r['fixed']) - int(r['broken'])
+                and int(r['fixed']) + int(r['broken']) <= int(r['changed_vs_rne']), r['mode'])
     print('2. Блочное накопление и пять запусков со случайным округлением.')
-
-    formats = rows('mxfp4/formats.csv')
-    for row in formats:
-        require(int(row['total_bytes']) == int(row['weight_bytes']) + int(row['fp32_bias_bytes']),
-                f"размер {row['mode']}")
-    hold = {r['mode']: r for r in formats if r['split'] == 'holdout'}
-    ratio = int(hold['bf_bf']['total_bytes']) / int(hold['first_last']['total_bytes'])
-    print(f'3. Размеры параметров MXFP4 и BF16. Отношение размеров {ratio:.2f}.')
-
-    profile = ext['samples']
-    require(0 < profile['arithmetic_inside_fmadd'] <= profile['fmadd_instruction'] <= profile['total'],
-            'доли профиля FMA')
-    conv = rows('mxfp4/spike-conv.csv')
-    for uses in ('1', '2', '8'):
-        sample = [r for r in conv if r['uses'] == uses]
-        require(sorted((r['pair'], r['mode']) for r in sample) ==
-                [(str(i), mode) for i in range(1, 5) for mode in ('packed', 'pre')],
-                f'парные замеры распаковки, вызовов {uses}')
-    print('4. Профиль FMA и пары замеров распаковки.')
-
-    network = rows('fma-optimization/main/network.csv')
-    for item in load('fma-optimization/main/network-summary.json'):
-        model = item['model']
-        runs = [r for r in network if r['weights'] == model]
-        require(sorted((r['pair'],r['mode']) for r in runs) ==
-                [('1','base'),('1','zero'),('2','base'),('2','zero')], f'пары {model}')
-        require(len({(r['logits_sha256'],r['infer_inst'],r['setup_inst']) for r in runs}) == 1,
-                f'контрольные суммы или счётчики {model}')
-        for mode in ('base', 'zero'):
-            t = median(float(r['seconds']) for r in runs if r['mode'] == mode)
-            require(math.isclose(t, item['seconds_' + mode]), f'время сети {model}')
-        layers = rows(f'fma-optimization/main/layers-{model}.csv')
-        for key in ('calls', 'hits'):
-            require(sum(int(r[key]) for r in layers) == item[key], f'счётчик {key} у {model}')
-    print('5. Парные времена, хеши выходов и послойные счётчики обеих моделей.')
-
-    vector = rows('bf16-vectorization/vector.csv')
-    require(len(vector) == 25 and len({(r['output_sha256'],r['fflags']) for r in vector}) == 1,
-            'выходы векторной свёртки и флаги')
-    base = {r['round']: float(r['seconds']) for r in vector if r['mode'] == 'scalar'}
-    for item in trends['vector']:
-        runs = [r for r in vector if r['mode'] == item['mode'] and int(r['vlen']) == item['vlen']]
-        require(len(runs) == 5 and {r['round'] for r in runs} == set(base), 'раунды свёртки')
-        speed = median(base[r['round']] / float(r['seconds']) for r in runs)
-        require(math.isclose(speed,item['speedup']) and
-                all(int(r['kernel_inst']) == item['inst'] for r in runs), 'векторная сводка')
-    print('6. Ускорение свёртки, число инструкций, хеши выходов и флаги.')
-
-
-def check_native50():
-    sample = rows('resnet-50-native/sample.csv')
-    require(sample == rows('resnet-1000/sample.csv')[:50], 'выборка новых инструкций')
-    native = rows('resnet-50-native/summary.csv')
-    require(len(native) == len({row['mode'] for row in native}) == 14 and
-            all(int(row['images']) == 50 for row in native), '14 режимов по 50 входов')
-    require(all(int(row['bitwise_logits']) == 500 for row in native if row['mode'] != 'bf16-narrow'),
-            'побитовая сверка 13 сопоставимых режимов')
-    timings = rows('resnet-50-native/timing-summary.csv')
-    runs = rows('resnet-50-native/timing.csv')
-    require(len(timings) == len({row['mode'] for row in timings}) == 7 and len(runs) == 28,
-            'семь серий по две пары')
-    for row in timings:
-        group = [run for run in runs if run['mode'] == row['mode']]
-        require(len(group) == 4 and len({run['cpu'] for run in group}) == 1 and
-                len({run['logits_sha256'] for run in group}) == 1, 'парность замеров новых инструкций')
-        ratios = []
-        for pair in ('1', '2'):
-            measured = sorted((run for run in group if run['pair'] == pair), key=lambda run: run['position'])
-            order = ['old', 'new'] if pair == '1' else ['new', 'old']
-            require([run['path'] for run in measured] == order, 'чередование порядка')
-            by_path = {run['path']: run for run in measured}
-            ratios.append(float(by_path['old']['seconds']) / float(by_path['new']['seconds']))
-        require(math.isclose(median(ratios), float(row['paired_speedup'])), 'медиана парного ускорения')
-    print('Новые инструкции. Проверены 50 входов, 14 режимов и семь парных серий.')
 
 
 def check_presentation():
     folder = root / 'presentation/current'
+    for speaker in ('speaker-1.md', 'speaker-2.md'):
+        notes = (folder / speaker).read_text(encoding='utf-8')
+        for path in re.findall(r'\b(?:results|scripts|tests|src|docs)/[\w/.-]+', notes):
+            require((root / path.rstrip('.,')).exists(), f'{speaker} → {path}')
     namespaces = {
         'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
         'c': 'http://schemas.openxmlformats.org/drawingml/2006/chart',
@@ -225,17 +309,190 @@ def check_presentation():
     }
     with zipfile.ZipFile(folder / 'spike-resnet-defense.pptx') as deck:
         require(deck.testzip() is None, 'повреждён файл презентации')
-        expected = set(range(1, 24))
+        expected = set(range(1, 20))
         slide_numbers = {int(m[1]) for name in deck.namelist()
                          if (m := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', name))}
-        require(slide_numbers == expected, 'ожидались 23 слайда')
-        summary = ET.fromstring(deck.read('ppt/slides/slide19.xml'))
-        require(len(summary.findall('.//c:chart', namespaces)) == 2, 'графики результатов на слайде 19')
-        accuracy = ET.fromstring(deck.read('ppt/slides/slide17.xml'))
-        require(len(accuracy.findall('.//c:chart', namespaces)) == 2, 'графики точности на слайде 17')
-        timing = ET.fromstring(deck.read('ppt/slides/slide18.xml'))
-        require(len(timing.findall('.//a:tbl', namespaces)) == 1, 'таблица замеров на слайде 18')
-        for speaker, slide_range in [(1, range(1, 9)), (2, range(9, 24))]:
+        require(slide_numbers == expected, 'ожидалось 19 слайдов')
+        table_rows = {3: [3, 3], 4: [4], 6: [4], 7: [5], 8: [7, 1],
+                      11: [3], 12: [3], 18: [5, 4]}
+        chart_slides = {4, 5, 7, 9}
+        for number in sorted(expected):
+            page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
+            require(len(page.findall('.//c:chart', namespaces)) == int(number in chart_slides),
+                    f'диаграммы на слайде {number}')
+            tables = page.findall('.//a:tbl', namespaces)
+            actual_rows = [len(t.findall('a:tr', namespaces)) for t in tables]
+            require(actual_rows == table_rows.get(number, []),
+                    f'таблицы и число строк на слайде {number}')
+        chart_files = [name for name in deck.namelist()
+                       if re.search(r'/charts/chart\d+\.xml$', name)]
+        require(len(chart_files) == 4, 'графики точности ResNet и сумм свёртки')
+        chart_values = {}
+        for name in chart_files:
+            chart = ET.fromstring(deck.read(name))
+            series = [float(node.text) for node in chart.findall('.//c:val//c:pt/c:v', namespaces)]
+            chart_values[len(series)] = series
+        accuracy = {r['mode']: int(r['correct']) / int(r['n'])
+                    for r in rows('resnet-1000/accuracy.csv') if r['engine'] == 'host'}
+        formats = ['stock', 'bf16', 'fp8', 'e5m2', 'mx_mx']
+        require(chart_values.get(5) == [accuracy[k] for k in formats],
+                'точность на слайде 4 не совпадает с результатами ResNet-20')
+        cross = rows('e5m2/bits/cross.csv')
+        sum_accuracy = [accuracy['fp8'], accuracy['e5m2']]
+        for key in ('e4_e4', 'e5_e4', 'e4_e5', 'e5_e5'):
+            sum_accuracy.append(sum(r[key] == r['label'] for r in cross) / len(cross))
+        require(chart_values.get(6) == sum_accuracy,
+                'точность на слайде 5 не совпадает с перекрёстным опытом')
+        original = {(int(r['depth']), r['format']): int(r['correct'])
+                    for r in rows('acc-width/summary.csv') if r['split'] == 'selection'}
+        sweep = rows('acc-width/fraction-sweep.csv')
+        by_width = {(int(r['depth']), int(r['fraction_bits'])): r for r in sweep}
+        keys = [(d, m) for d in (20, 56, 110) for m in range(3, 11)]
+        require(len(sweep) == len(keys) and set(by_width) == set(keys),
+                'полнота измерений E4M3–E4M10')
+        expected_accuracy = []
+        for d, m in keys:
+            row = by_width[d, m]
+            count = int(row['correct'])
+            require(int(row['n']) == 1000 and 0 <= count <= 1000
+                    and float(row['accuracy_pct']) == count / 10
+                    and float(row['loss_pp']) == (original[d, '0-8-23'] - count) / 10
+                    and (m > 7 or count == original[d, f'4-4-{m}']),
+                    f'ошибка в измерениях ResNet-{d} с E4M{m}')
+            expected_accuracy.append(count / 1000)
+        require(chart_values.get(24) == expected_accuracy,
+                'точность трёх сетей на слайде 9 расходится с подбором ширины накопителя')
+        path = rows('e5m2/bits/stem-flip.csv')
+        expected_sums = []
+        for field in ('wide', 'after'):
+            expected_sums.append(float(path[0]['before']))
+            expected_sums.extend(float(step[field]) for step in path)
+        actual_sums = chart_values.get(56, [])
+        require(len(actual_sums) == len(expected_sums) == 56 and
+                all(math.isclose(x, y) for x, y in zip(actual_sums, expected_sums)),
+                'траектории сумм на слайде 7 расходятся с трассой свёртки')
+
+        def table_body(number, index=0):
+            page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
+            table = page.findall('.//a:tbl', namespaces)[index]
+            return [[''.join(t.text or '' for t in cell.findall('.//a:t', namespaces))
+                     for cell in row.findall('a:tc', namespaces)]
+                    for row in table.findall('a:tr', namespaces)[1:]]
+
+        def decimal(value):
+            return f'{float(value):.2f}'.replace('.', ',')
+
+        # R-type fields for fmacc.e4m3.e4m7.p a2, a1, a3 in the Spike trace.
+        fields, decoded = table_body(12)
+        require(fields == [f'{value:0{width}b}' for value, width in
+                           [(9, 7), (13, 5), (11, 5), (0, 3), (12, 5), (0x0b, 7)]]
+                and int(''.join(fields), 2) == 0x12D5860B
+                and decoded == ['9', 'a3', 'a1', '0', 'a2', 'custom-0'],
+                'код инструкции и регистры на слайде 12')
+
+        # Repeat the worked example using exact fractions, independently of Spike.
+        x, acc = Fraction(15, 8), Fraction(1, 128)
+        # Each of the 16 equal positions represents one hexadecimal digit.
+        registers = ET.fromstring(deck.read('ppt/slides/slide11.xml'))
+        table = registers.find('.//a:tbl', namespaces)
+        for row, name, packed in zip(table.findall('a:tr', namespaces),
+                                     ('a2', 'a1', 'a3'), ('040', '3F', '3F')):
+            cells = [''.join(t.text or '' for t in cell.findall('.//a:t', namespaces))
+                     for cell in row.findall('a:tc', namespaces)]
+            require(name in cells[0] and cells[1:-1] == [''] * (16 - len(packed)) + list(packed)
+                    and cells[-1].split()[0] == str(4 * len(packed)),
+                    'назначение и занятые разряды регистров на слайде 11')
+        coeff = int(x * 512)
+        product, addend = coeff**2, int(acc * 2**18)
+        units = product + addend
+
+        def visible(number):
+            page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
+            return ' '.join(n.text or '' for n in page.findall('.//a:t', namespaces))
+
+        for number, minimum in [(10, 10), (11, 1), (12, 3), (13, 6), (14, 3),
+                                (15, 4), (16, 8), (17, 6)]:
+            page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
+            require(len(page.findall('.//p:cxnSp', namespaces)) >= minimum,
+                    f'связи на схеме слайда {number}')
+        require(all(item in visible(10) for item in
+                    ('__asm__', 'GCC', 'demo.elf', 'xfp12.so', 'Spike', 'execute',
+                     'fp12::fma', 'WRITE_RD', '0x462')), 'полный путь вызова FMA на слайде 10')
+        require(all(label in visible(16) for label in (
+            f'{coeff} × {coeff}', f'{product:,}'.replace(',', ' '),
+            f'64 << 5 = {addend:,}'.replace(',', ' '), f'{units:,}'.replace(',', ' '),
+            str(float(x * x + acc)).replace('.', ','))),
+            'точное произведение и слагаемое в одном масштабе на слайде 16')
+        rounded = round((x * x + acc) * 64)
+        code = (8 << 7) + rounded - 128
+        word = int(''.join(fields), 2)
+        require(all(fragment in visible(11) for fragment in
+                    ('__asm__', '.insn r 0x0b,0,9,%0,%1,%2', '"+r"(rd)',
+                     '.insn r 0x0b,0,9,a2,a1,a3', 'GCC')),
+                'ассемблерная вставка и вывод GCC на слайде 11')
+        require(all(fragment in visible(12) for fragment in
+                    ('fp12-guest.o', 'link.ld', 'demo.elf', f'0x{word:08X}')),
+                'ассемблирование и компоновка на слайде 12')
+        require(all(fragment in visible(13) for fragment in
+                    ('xfp12_t', 'extension_t', 'REGISTER_EXTENSION', 'get_instructions',
+                     'get_disasms', 'execute', 'fmacc.e4m3.e4m7.p')),
+                'регистрация и дизассемблирование на слайде 13')
+        require(all(fragment in visible(14) for fragment in
+                    ('--extlib=', '--extension=xfp12', '0xFE00707F', f'0x{word & 0xFE00707F:08X}')),
+                'регистрация и загрузка расширения xfp12 на слайде 14')
+        require('fp12::fma' in visible(16) and 'WRITE_RD' in visible(15)
+                and f'0x{code:03X}' in visible(15), 'вызов FMA и запись результата')
+        require(all(fragment in visible(15) for fragment in (
+            'const uint32_t a=RS1;', 'result=fp12::fma(a,RS2,READ_REG(insn.rd()));',
+            'WRITE_RD(result);', 'return pc+4;')), 'ветвь FMA в execute на слайде 15')
+        require(all(fragment in visible(16) for fragment in (
+            '0x7C0', '±∞', '−0', '255,5', '2⁻¹³')), 'особые значения E4M7 на слайде 16')
+        # Decode the original FP32 inputs, not the precomputed E5M2 columns.
+        def fp32(raw):
+            return struct.unpack('>f', bytes.fromhex(raw))[0]
+
+        def quantize(value, fraction_bits):
+            shift = max(math.frexp(abs(value))[1] - 1, -6) - fraction_bits
+            return math.ldexp(round(math.ldexp(value, -shift)), shift)
+
+        total = quantize(fp32(path[0]['before32']), 7)
+        require(total == 1.15625, 'округление смещения в E4M7')
+        for step in path[:5]:
+            prev = total
+            act, weight = (quantize(fp32(step[key]), 3) for key in ('x32', 'w32'))
+            total = quantize(act * weight + prev, 7)
+        require(all(str(v).replace('.', ',').replace('-', '−') in visible(17)
+                    for v in (act, weight, prev, total, 1.15625))
+                and all(term in visible(17) for term in ('fp8_pack', 'begin_sum', 'add_term',
+                                                       'finish_sum', 'padded', 'row', 'FP32')),
+                'перевод форматов и пятый шаг свёртки на слайде 17')
+        require('Спасибо за внимание!' in visible(19), 'заключительный слайд')
+        full = rows('fp12/full.csv')
+        require(table_body(18, 1) == [
+            ['ResNet-' + r['depth'],
+             *(decimal(100 * int(r[key]) / int(r['n'])) + '%' for key in ('fp32', 'packed')),
+             decimal(r['loss_pp']) + ' п.п.'] for r in full], 'точность xfp12 на слайде 18')
+        # Slide 18 uses standard fmadd.s as the baseline, including the network run.
+        timing = {r['test']: r for r in rows('fp12/vs-fp32/summary.csv')
+                  if r['test'] != 'resnet20' or r['metric'] == 'wall_ns'}
+        expected_times = []
+        for key, label, unit in [('arithmetic', 'Арифметика FMA', ' нс'),
+                                 ('fma', 'Команда FMA', ' нс'),
+                                 ('load', 'Загрузка операнда', ' нс'),
+                                 ('resnet20', 'ResNet-20', ' с')]:
+            r = timing[key]
+            expected_times.append([label, decimal(r['fp32_median']) + unit,
+                                   decimal(r['xfp12_median']) + unit,
+                                   decimal(r['paired_speedup']) + '×'])
+        require(table_body(18) == expected_times, 'сравнение FP32 и xfp12 на слайде 18')
+        times = {(r['index'], r['mode']): int(r['wall_ns'])
+                 for r in rows('fp12/vs-fp32/runs.csv') if r['warmup'] == '0'}
+        ratios = [v / times[i, 'xfp12'] for (i, mode), v in times.items() if mode == 'fp32']
+        require(len(times) == 20 and len(ratios) == 10 and min(ratios) > 1
+                and decimal(median(ratios)) + ' раза' in visible(18)
+                and decimal(median(ratios)) == decimal(timing['resnet20']['paired_speedup']),
+                'медиана парного ускорения относительно FP32 на слайде 18')
+        for speaker, slide_range in [(1, range(1, 10)), (2, range(10, 20))]:
             script = (folder / f'speaker-{speaker}.md').read_text(encoding='utf-8')
             entries = re.split(r'^## Слайд (\d+)\. ', script, flags=re.MULTILINE)
             require(list(map(int, entries[1::2])) == list(slide_range), 'порядок реплик')
@@ -243,17 +500,27 @@ def check_presentation():
                 notes = ET.fromstring(deck.read(f'ppt/notesSlides/notesSlide{number}.xml'))
                 texts = [node.text for node in notes.findall('.//a:t', namespaces) if node.text]
                 require(texts and texts[0] == f'Докладчик {speaker}', f'заметки слайда {number}')
-                narrative = texts[1:texts.index('Источники')] if 'Источники' in texts else texts[1:]
+                if number == 19:
+                    require('Спасибо за внимание!' in texts and all(v in entry for v in texts[1:]),
+                            'заключительная реплика докладчика')
+                    continue
+                require('Источники' in texts and texts[-1] != 'Источники',
+                        f'источники слайда {number}')
+                narrative = texts[1:texts.index('Источники')]
                 require(narrative and all(line in entry for line in narrative),
                         f'текст докладчика для слайда {number}')
-    print('Проверены 23 слайда, исходные графики, новые таблицы, диаграммы и заметки.')
+    print('Проверены 19 слайдов, 11 таблиц, 27 шагов свёртки, ассемблерная вставка и вычисление FMA, точность ResNet, ускорение xfp12, заметки и тексты двух докладчиков.')
 
 
 if __name__ == '__main__':
     check_links()
+    check_experiments()
     check_results()
     check_fp8()
     check_k1000()
-    check_native50()
+    check_stem_trace()
+    check_fp8_decision()
+    check_acc_width()
+    check_spike_isa()
     check_presentation()
     print('Проверка сохранённых данных завершена. Новые замеры не запускались.')

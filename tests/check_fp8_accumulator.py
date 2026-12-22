@@ -21,7 +21,7 @@ for mode in modes:
     if values != expected:
         raise AssertionError(f"{mode}: expected {expected}, got {values}")
     columns[mode] = values
-out = root / "results/history/fp8-accumulator"
+out = root / "results/fp8-accumulation"
 out.mkdir(exist_ok=True)
 with (out / "sum-ones.csv").open("w", newline="") as f:
     writer = csv.writer(f)

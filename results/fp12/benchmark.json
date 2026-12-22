@@ -1,0 +1,23 @@
+{
+  "cpu": 2,
+  "revision": "5d6a5a45bbd7f1065737ae48fda93f6a7dbf8381",
+  "cpu_model": "Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz",
+  "sha256": {
+    "work/trends/vector/spike": "bc8950af0009689d73957b754f831bfc5d63ac5d8d2c28e463820880abf1ea51",
+    "work/fp12/study/xfp8.so": "95bef069808c3924e02e5dfba9569a1fb3ffd6f95eb2e977ceb7f6738c018065",
+    "work/fp12/study/xfp12.so": "6429cb6e69a6779a3069c70ddcb2fdd4f8df96af299ef049d21755f258d01ab4",
+    "work/fp12/study/old-20.elf": "d4596fd92d9a96ca2621411c80ea3bd8444b2e09e3490e02535ae59be60f9bb0",
+    "work/fp12/study/matched-20.elf": "2b07e395daf180803001ce92d93ca9fb5d6cff83ffeeb77650cfea0afc9e78fc",
+    "work/fp12/study/packed-20.elf": "4ff62ddd5cd5ad427e3757d5ef01ce83a634c7fa4a51311bf3d682caf5a26003",
+    "work/fp12/study/packed-56.elf": "59863db31f095be2b78669beb6307923a6a8e75d9bbc39f97e1646b2e29bc7a4",
+    "work/fp12/study/packed-110.elf": "83d404fedb1787b21053c269a4d4125c5641e8d767fc4725a31e711ae506bef8",
+    "work/fp12/study/network.dtb": "325fa50238b02178d2218062b43cb8b09e7121e87d9eb9a08a23a42e2ba2ed3e",
+    "work/fp12/study/rounded-20.bin": "18575de6c8aa5a0f65fbb918c3b2c5f2fc198137b5b9402ea20c1a1f6d0c6686",
+    "src/guest/network.c": "6d1c180bfea95b3cb39ca2e7e9a23d421a8edcdddf8e6ce034694394013075e8",
+    "src/guest/fp12-network.h": "99936cee47cf07cac9ac2ff6bde22bb35583de2c8b1b2672572d67c7028a186b",
+    "src/spike/fp12-fma.h": "4cd798edce4a1e368aaf8eb41000ab26cd24146ba722b5d579dd25368964ff97",
+    "src/spike/fp12-extension.cc": "862b11b01c3ebca3ba378a8c4c2cf1b4b8a73295b73e5810fa3d803047a15502",
+    "src/spike/fp8-extension.cc": "b6cc26b4e9851b0476b56ca7d98f468a949d159be9917070fe529dac64ef8444",
+    "src/spike/fp12-encoding.h": "53e67d7889feed45fa483320653a1e592215a14c1cfbd2e96126cec767a06a93"
+  }
+}

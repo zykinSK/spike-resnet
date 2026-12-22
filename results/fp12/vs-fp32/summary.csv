@@ -1,0 +1,6 @@
+test,metric,unit,pairs,fp32_median,xfp12_median,paired_speedup,low95,high95,xfp12_faster
+resnet20,wall_ns,s/image,10,9.515868,2.1582,4.391072,4.235404,4.484936,10
+resnet20,cpu_ns,s/image,10,9.513148,2.156263,4.392766,4.220901,4.487362,10
+fma,cpu_ns,ns/op,10,116.164687,19.918906,5.814577,5.534038,6.156672,10
+load,cpu_ns,ns/op,10,47.8,11.677813,4.11973,3.871341,4.416319,10
+arithmetic,cpu_ns,ns/call,20,19.041477,11.059097,1.701455,1.56612,1.796149,20

@@ -1,37 +1,35 @@
-"""Independent CPU replay. Keep frozen block sizes and mixed-precision policies."""
+"""Independent CPU replay. Use the frozen FP8 block sizes."""
 import argparse, ctypes as ct, fcntl, hashlib, json, multiprocessing as mp, os, runpy, subprocess, time
 import sys
 from pathlib import Path
 import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "accumulation"))
+from reference_formats import ReferenceFormat
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mxfp4"))
-from mxfp4_codec import pack,unpack,bf16
+from mxfp4_codec import pack, unpack
 
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
 out=Path('results/resnet-1000')
 w=Path('work/k1000')
-names=['stem']+[f'group{g}.block{b}.conv{c}' for g in (1,2,3) for b in (1,2,3) for c in (1,2)]+['classifier']
-chosen=json.loads(Path('results/mxfp4/policy.json').read_text())['selected']
-weights={'bf16':set(range(20)),'mx_bf':set(),'first_last':{0,19},
-         'budget':{names.index(k) for k in chosen},'bf_mx':set(range(20)),'mx_mx':set()}
-normal=['stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8']
-modes=normal+['first_last','mx_bf','budget','fp8_group3','e5m2_group2','e5m2_group3']+[
-    fmt+'_sr'+str(s) for s in range(5) for fmt in ('fp8','e5m2')]+['bf_mx','mx_mx']
-cached={}
-class Prepare:
-    def __init__(self,mode):
-        self.mode=mode
-    def prepare(self,i,k,x):
-        if self.mode=='stock':
-            return np.ascontiguousarray(k),np.ascontiguousarray(x)
-        if i not in cached:
-            cached[i]=(unpack(pack(k),k.shape[1]),bf16(k))
-        if self.mode in ('bf_mx','mx_mx'):
-            x=unpack(pack(np.ascontiguousarray(x.T)),x.shape[0]).T
-        else:
-            x=bf16(x)
-        return cached[i][int(i in weights[self.mode])],x
+references = {mode: ReferenceFormat(mode) for mode in ('stock','bf16')}
 
+class SlideReference:
+    """MXFP4 operands for the ResNet-20 comparison on slide 4."""
+    def __init__(self):
+        self.weights = {}
+
+    def prepare(self, layer, weights, patches):
+        if layer not in self.weights:
+            self.weights[layer] = unpack(pack(weights), weights.shape[1])
+        values = unpack(pack(np.ascontiguousarray(patches.T)), patches.shape[0]).T
+        return self.weights[layer], values
+
+
+references['mx_mx'] = SlideReference()
+normal=['stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8']
+modes=normal+['fp8_group3','e5m2_group2','e5m2_group3']+[
+    fmt+'_sr'+str(s) for s in range(5) for fmt in ('fp8','e5m2')] + ['mx_mx']
 class Replay:
     def __init__(self,fmt,seed,start):
         self.acc=libs[fmt].accumulate_sr
@@ -43,8 +41,8 @@ class Replay:
 
 def compute(mode,x,start):
     net=apis[mode.startswith('e5m2')]['network']
-    if mode=='stock' or mode in weights:
-        return net(x,False,formats=Prepare(mode))[0]
+    if mode in references:
+        return net(x,False,formats=references[mode])[0]
     if '_sr' in mode:
         fmt,seed=mode.split('_sr')
         sr=Replay(fmt,int(seed),start)
@@ -74,8 +72,8 @@ def main():
     args=parser.parse_args()
     lock=(w/'host.lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    files=['scripts/resnet-1000/run_host.py','scripts/accumulation/layer_precision.py','scripts/mxfp4/mxfp4_codec.py','src/host/layer-precision.cpp',
-           'src/host/stochastic.cpp','src/spike/rounding.h','src/spike/stochastic.h','results/mxfp4/policy.json',
+    files=['scripts/resnet-1000/run_host.py','scripts/accumulation/layer_precision.py','scripts/accumulation/reference_formats.py','scripts/mxfp4/mxfp4_codec.py','src/host/layer-precision.cpp',
+           'src/host/stochastic.cpp','src/spike/rounding.h','src/spike/stochastic.h',
            'work/build/weights.bin','work/k1000/images.bin','results/resnet-1000/sample.csv']
     key=hashlib.sha256(b''.join(hashlib.sha256(Path(p).read_bytes()).digest() for p in files)).hexdigest()
     cache=w/('host-'+key[:16])

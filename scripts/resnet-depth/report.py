@@ -1,7 +1,6 @@
 """Publish only observed outputs. Recheck every available pair by image index."""
 import csv,fcntl,hashlib,io,json,os,time
 from pathlib import Path
-from statistics import median
 from zoneinfo import ZoneInfo
 from datetime import datetime
 import numpy as np
@@ -14,7 +13,7 @@ def put(p,data):
     t.replace(p)
 def table(name,header,rows):
     f=io.StringIO()
-    csv.writer(f).writerows([header,*rows])
+    csv.writer(f, lineterminator='\n' if name == 'predictions.csv' else '\r\n').writerows([header,*rows])
     put(out/name,f.getvalue().encode())
 def stamp(t):
     return datetime.fromtimestamp(t,ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y %H:%M:%S')
@@ -52,13 +51,12 @@ ids,y=np.loadtxt('results/resnet-1000/sample.csv',delimiter=',',skiprows=1,dtype
 assert np.all(np.bincount(y)==100) and np.all(np.bincount(y[:100])==10)
 names=dict(stock='FP32',fp32='Обёртка FP32',bf16='BF16, сумма FP32',fp8='E4M3FN, сумма FP32',
            e5m2='E5M2, сумма FP32',fp8_acc='E4M3FN, сумма E4M3FN',e5m2_acc='E5M2, сумма E5M2',
-           fp8_block8='E4M3FN, блоки по 8',e5m2_block8='E5M2, блоки по 8',
-           mx_bf='Веса MXFP4',first_last='Крайние слои BF16, остальные MXFP4')
-order=['stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8','mx_bf','first_last']
+           fp8_block8='E4M3FN, блоки по 8',e5m2_block8='E5M2, блоки по 8')
+order=['stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8']
 meta=json.loads((out/'manifest.json').read_text())
 status=(out/'status.txt').read_text().strip()
 end=int((out/'deadline.txt').read_text())
-state={'host + pilot':'Расчёт на хосте и первые проверки Spike','timing':'Последовательные замеры времени',
+state={'host + pilot':'Расчёт на хосте и первые проверки Spike',
        'extend':'Расширенная сверка Spike','ok':'Серия завершена','deadline':'Лимит времени исчерпан',
        'battery pause':'Пауза до подключения питания','error':'В журнале есть ошибка запуска'}.get(status,status)
 host={}
@@ -108,9 +106,9 @@ ng=sum(r[3] for r in checks)
 nh=sum(len(host[d,m][0]) for d in depths for m in order)
 if matched!=compared:
     state='Обнаружено расхождение со Spike'
-lines=['# Влияние глубины ResNet на точность и время работы Spike','',
+lines=['# Влияние глубины ResNet на точность FP8','',
        f'**{state}.** Сводка на {stamp(time.time())} по Москве. Срок окончания расчётов — {stamp(end)} по Москве.','',
-       f'На хосте выполнено **{nh} из 20 000** классификаций двух новых сетей. В Spike выполнено **{ng} из 1 420** контрольных классификаций. Из {compared} сверенных ответов побитово совпали {matched}. В каждом ответе десять чисел.','',
+       f'На хосте выполнено **{nh} из 16 000** классификаций двух новых сетей. В Spike выполнено **{ng} из 1 420** контрольных классификаций. Из {compared} сверенных ответов побитово совпали {matched}. В каждом ответе десять чисел.','',
        '## Точность на одной выборке','',
        'Для трёх сетей взяли [одни и те же 1 000 изображений CIFAR-10](../resnet-1000/sample.csv), по 100 каждого класса. Результаты ResNet-20 взяты из [предыдущей серии](../resnet-1000/README.md). Для новых сетей использованы готовые веса [akamaster](https://github.com/akamaster/pytorch_resnet_cifar10). Сравнивайте каждый режим с FP32 той же сети. У моделей разные обученные веса, поэтому разницу нельзя объяснить одной лишь глубиной.','',
        'В таблице приведена доля верных ответов на хосте. Число в скобках показывает изменение в процентных пунктах к FP32. Прочерк означает, что серия ещё не набрала 1 000 входов.','',
@@ -127,19 +125,12 @@ for m in ('torch',*order):
             s+=' ('+f'{(k-full[d,"stock"])/10:+.1f}'.replace('.',',')+')'
         cells.append(s)
     lines.append('| '+names.get(m,'PyTorch')+' | '+' | '.join(cells)+' |')
-lines+=['','В режимах FP8 с блоками каждую частичную сумму округляем в соответствующем FP8, а блоки складываем в FP32. Для MXFP4 используем активации BF16, смещения и сумму FP32. В смешанном режиме оставляем в BF16 первую свёртку и классификатор. Размеры учитывают масштабы, дополнение блоков и смещения.','',
-        '| Сеть | FMA на вход | Все веса BF16, КиБ | Все веса MXFP4, КиБ | Смешанные веса, КиБ |',
-        '|---|---:|---:|---:|','| ResNet-20 | 40 551 040 | 526,82 | 143,04 | 144,54 |']
-for d in depths:
-    info=meta['models'][str(d)]
-    lines.append(f'| ResNet-{d} | '+f'{info["fma"]:,}'.replace(',',' ')+' | '+' | '.join(number(info['bytes'][k]/1024,2) for k in ('bf16','mx_bf','first_last'))+' |')
+lines+=['','В режимах FP8 с блоками каждую частичную сумму округляем в соответствующем FP8, а блоки складываем в FP32.']
 if all((d,m) in full for d in depths for m in order):
     lines+=['','## Что показывает сравнение','',
         'При сумме FP32 переход на E4M3FN изменил точность на −0,6, −0,3 и +0,1 п.п. для сетей глубины 20, 56 и 110. Последняя разница соответствует одному дополнительному верному ответу. В этой серии нет монотонного роста потери точности с глубиной.',
         '',
-        'При округлении каждой суммы до E5M2 точность всех трёх моделей оказалась ниже 30%. Блоки по восемь вернули 59,9, 68,7 и 65,1 п.п. соответственно. Для ResNet-110 это 910 верных ответов вместо 259.',
-        '',
-        'Вариант с крайними слоями BF16 и остальными весами MXFP4 дал 91,6% для ResNet-56 и 92,2% для ResNet-110. Потеря относительно весов BF16 составила 0,9 и 0,8 п.п. Размер параметров уменьшился примерно в 3,68 и 3,69 раза соответственно.']
+        'При округлении каждой суммы до E5M2 точность всех трёх моделей оказалась ниже 30%. Блоки по восемь вернули 59,9, 68,7 и 65,1 п.п. соответственно. Для ResNet-110 это 910 верных ответов вместо 259.']
     if not (out/'depth.png').exists() or Path('scripts/resnet-depth/plot.py').stat().st_mtime>(out/'depth.png').stat().st_mtime:
         from plot import plot
         plot(out,full,names)
@@ -149,25 +140,6 @@ lines+=['','## Проверка в Spike','',
         '| Режим | ResNet-56, совпало / выполнено | ResNet-110, совпало / выполнено |','|---|---:|---:|']
 for m in (*guest,'fp8_block8','e5m2_block8'):
     lines.append('| '+names[m]+' | '+' | '.join(f'{r[5]} / {r[3]}' for r in checks if r[1]==m)+' |')
-lines+=['','## Время симуляции и оптимизация FMA','',
-        'В отдельной последовательной серии запускаем одну и ту же программу FP32 каждой глубины на двух сопоставимых сборках Spike. Вторая сборка пропускает вычисление при нулевом произведении, когда это безопасно для результата. Замер охватывает весь процесс и первое изображение. Для каждой глубины предусмотрены прогрев и четыре пары запусков на одном логическом ядре с чередованием порядка. Выходные числа проверяются по битам. Ускорение равно медиане парных отношений времени базовой сборки к оптимизированной. Параллельные проверки точности в замеры не входят.']
-timing=out/'timing.csv'
-if timing.exists():
-    rows=list(csv.DictReader(timing.open()))
-    lines+=['','[Исходные замеры](timing.csv). Первый раунд с номером 0 исключён из медиан. При четырёх парах небольшие различия могут объясняться фоновой нагрузкой.','',
-            '| Сеть | Полных пар | Базовая, с | Оптимизация, с | Ускорение |','|---|---:|---:|---:|']
-    for d in (20,*depths):
-        data={(int(r['round']),r['build']):float(r['seconds']) for r in rows if int(r['depth'])==d}
-        pairs=[(data[i,'baseline'],data[i,'zero']) for i in range(1,5) if (i,'baseline') in data and (i,'zero') in data]
-        if pairs:
-            a,b=zip(*pairs)
-            lines.append(f'| ResNet-{d} | {len(pairs)} | {number(median(a),2)} | {number(median(b),2)} | {number(median(x/y for x,y in pairs),3)}× |')
-    sources={r.get('power_online') for r in rows if r['round']!='0'}
-    if sources:
-        note={'1':'от сети','0':'от батареи'}
-        lines+=['','Питание во время измерений — '+', '.join(note.get(k,str(k)) for k in sorted(sources))+'. При смене питания между повторами частота процессора могла измениться. Время характеризует этот компьютер и запуск на одном изображении.']
-else:
-    lines+=['','Измерений времени пока нет.']
 lines+=['','## Данные и воспроизведение','',
         '[Точность и ошибки](accuracy.csv) · [Классы по изображениям](predictions.csv) · [Сверка Spike](checks.csv) · [Источники весов и хеши](manifest.json) · [Команды](../../docs/reproduction.md)','',
         'Файлы NPZ в `logits/host/` содержат расчёт на хосте. В `logits/spike/` сохранены выходы Spike. Поле rows задаёт позиции в общей выборке, indices содержит индексы CIFAR-10, labels — метки, logits — десять выходных чисел. Исходные результаты ResNet-20 сохранены отдельно.']
@@ -177,9 +149,3 @@ assert matched==compared
 if status in ('ok','deadline'):
     import subprocess,sys
     subprocess.run([sys.executable,'tests/verify_resnet_depth.py'],check=True)
-    journal=root/'docs/project-history.md'
-    marker='## Итог серии по глубине ResNet'
-    if marker not in journal.read_text():
-        ntime=len(rows) if timing.exists() else 0
-        with journal.open('a') as f:
-            f.write(f'\n{marker}\n\n{state}. Сохранено {nh} классификаций на хосте и {ng} в Spike. Из {compared} сверенных ответов побитово совпали {matched}. Записей времени с учётом прогревов — {ntime}. Проверка файлов выполнена через `tests/verify_resnet_depth.py`. [Таблицы и условия сравнения](../results/resnet-depth/README.md).\n')

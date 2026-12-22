@@ -1,0 +1,3 @@
+first_difference a=1e b=7a c=01 exact_RNE=320 via_fp32=256
+midpoint_probes=744 mismatches=0
+finite_triples=15252992 differences=18960 differences_abs_product_le_64=0

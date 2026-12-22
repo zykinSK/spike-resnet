@@ -43,16 +43,12 @@ for r in rows(out/'checks.csv'):
     assert v[a].tobytes()==h[b].tobytes()
     assert sum(v.argmax(1)==y[ix])==int(r['correct_on_completed'])
     ng+=len(ix)
-t=out/'timing.csv'
-runs=rows(t) if t.exists() else []
-keys=set()
-for r in runs:
-    d=r['depth']
-    v=np.load(base/'logits/host/stock.npy')[0] if d=='20' else data('h',d,'stock')[1][0]
-    assert r['sha256']==hashlib.sha256(v.tobytes()).hexdigest()
-    key=(d,r['round'],r['build'])
-    assert key not in keys and float(r['seconds'])>0
-    keys.add(key)
 if (out/'status.txt').read_text().strip()=='ok':
-    assert (nh,ng,len(keys))==(20000,1420,30)
-print('Verified',nh,'host predictions,',ng,'Spike predictions and',len(keys),'timing records.')
+    modes = {'stock','bf16','fp8','e5m2','fp8_acc','e5m2_acc','fp8_block8','e5m2_block8'}
+    for d in ('56','110'):
+        assert {r['mode'] for r in rows(out/'accuracy.csv') if r['depth']==d} == modes | {'torch'}
+        checks = [r for r in rows(out/'checks.csv') if r['depth']==d]
+        assert {r['mode'] for r in checks} == modes | {'fp32'}
+        assert all(int(r['matched'])==int(r['target']) for r in checks)
+    assert (nh,ng)==(16000,1420)
+print('Verified',nh,'host predictions,',ng,'Spike predictions.')

@@ -1,0 +1,3 @@
+name,funct7,decode,execute,sampled
+fcvt.e4m3.s,0,8,455792,3589
+fmacc.e4m3.e4m7,5,100,40551040,4951

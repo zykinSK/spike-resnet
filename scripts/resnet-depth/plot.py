@@ -10,10 +10,10 @@ def plot(out,full,names):
     fig.subplots_adjust(left=.095,right=.975,top=.75,bottom=.20,wspace=.26)
     fig.text(.045,.92,'Как меняется точность при увеличении глубины ResNet',size=21,weight='bold',color='#173453')
     fig.text(.045,.85,'CIFAR-10   /   1 000 одинаковых входов   /   расчёт на хосте   /   FP32 принят за ноль для каждой сети',size=12)
-    groups=[['bf16','fp8','e5m2','mx_bf','first_last'],['fp8_acc','e5m2_acc','fp8_block8','e5m2_block8']]
+    groups=[['bf16','fp8','e5m2'],['fp8_acc','e5m2_acc','fp8_block8','e5m2_block8']]
     palette=['#186A9C','#C45318','#138571','#7951A0','#815B28']
     for j,(ax,keys) in enumerate(zip(axes,groups)):
-        ax.set_title(['Множители и веса при сумме FP32','Накопление в FP8 и блоками'][j],loc='left',weight='bold',pad=15)
+        ax.set_title(['Множители при сумме FP32','Накопление в FP8 и блоками'][j],loc='left',weight='bold',pad=15)
         ax.spines[:].set_visible(False)
         ax.grid(axis='y',alpha=.23)
         ax.axhline(0,color='#526376',ls=':',lw=1)

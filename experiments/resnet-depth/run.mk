@@ -1,6 +1,5 @@
 .PHONY: depth-prepare depth-start depth-status
 depth-prepare:
-	scripts/fma/build-zero-fma.sh
 	$(PY) scripts/resnet-depth/prepare.py
 
 depth-start:

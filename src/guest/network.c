@@ -24,7 +24,11 @@ typedef const float *Parameters;
 #include "bf16-network.h"
 #else
 #ifdef NATIVE_FP8
+#ifdef PACKED_E4M7
+#include "fp12-network.h"
+#else
 #include "fp8-network.h"
+#endif
 #define store_operand(value) fp8_pack(value)
 #else
 typedef float Operand;

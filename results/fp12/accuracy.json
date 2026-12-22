@@ -1,0 +1,37 @@
+{
+  "device": "NVIDIA GeForce MX250",
+  "driver": "580.159.03",
+  "proof": [
+    "E4M3FN x E4M3FN + E4M7: all 268435456 packed triples passed",
+    "finite=247741440 via_binary32_differences=0"
+  ],
+  "biases": {
+    "20": {
+      "total": 698,
+      "changed": 698
+    },
+    "56": {
+      "total": 2042,
+      "changed": 2042
+    },
+    "110": {
+      "total": 4058,
+      "changed": 4058
+    }
+  },
+  "inputs": {
+    "src/host/acc-width.cl": "52fbd52cc6c1033555414b1e4b8387455a4c36332bde28e5217bbc9753e53493",
+    "work/build/weights.bin": "d7170c424fac2f9fe286cb2b2a15416a54d18f718a2f3f714a66e8d2bfab84d2",
+    "work/depth/56/weights.bin": "77acad8510b77a3b7cf4a18f5ddb102337d64bc3cee1d99d7098550619154507",
+    "work/depth/110/weights.bin": "210aab2c182fa6a92603bc7f33ed19acd7a161c82826c5f7bc48107b3f61ecf4",
+    "work/k1000/images.bin": "f973a655a1b4eb8414d20b552b3d650e9d3ed51843821b23dc8811754cbd8883",
+    "work/acc-width/holdout.bin": "0dc7c59f4ee46b614f37a2a283544062d6bdfe2740d92e7563ab1cb72ee8ad1e",
+    "results/resnet-1000/sample.csv": "d45a8241becf0fa272288744c72e3cd2066763bc709a9c1910c7c3a2426472d7",
+    "results/acc-width/holdout.csv": "f6dbda7f98ca8eae45e4833f65e46bc8f7b802abde0f5c7deed9019536a6a7fc",
+    "results/acc-width/selection.npz": "b13b2fe3f773fba247a5f0668ba8a1c213d81a44c74ab696397582838cf2f2f9",
+    "results/acc-width/holdout.npz": "ff99a8b6d54b5a13a0fc323e4c0f828bc14f0c658460a64ba6861222a2c97bf4",
+    "work/acc-width/confirmation.bin": "f3577f2b897d5ac11b5223b9cec146248aa5f53069c951dc4d581b10cabd3609",
+    "results/acc-width/confirmation.csv": "8752aeafa7e81b713094a7875f0442de3642f39c8e000843cc209c1ebcc5526c",
+    "results/acc-width/confirmation.npz": "54ec5e86fc367dc74107d72d61a1ebfa849d6ee1e360939a35bd0a7d33918f2f"
+  }
+}

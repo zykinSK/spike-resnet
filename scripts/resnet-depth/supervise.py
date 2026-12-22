@@ -50,7 +50,7 @@ def batch(phases):
             paused=not paused
             signal_all(signal.SIGSTOP if paused else signal.SIGCONT)
             state('battery pause' if paused else ' + '.join(phases))
-        if time.time()-last>=120 and 'timing' not in phases:
+        if time.time()-last>=120:
             report()
             last=time.time()
         time.sleep(5)
@@ -60,7 +60,7 @@ def batch(phases):
         return 'error'
     return 'ok'
 result='ok'
-for phases in [('host','pilot'),('timing',),('extend',)]:
+for phases in [('host','pilot'),('extend',)]:
     if time.time()>=deadline-100:
         result='deadline'
         break

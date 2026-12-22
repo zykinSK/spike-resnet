@@ -1,0 +1,2 @@
+rounds,operands,calls_per_round,matched_ns,packed_ns,speedup,lo95,hi95,packed_faster
+20,4951,475296,35.161,20.8091,1.68136,1.62868,1.71687,20

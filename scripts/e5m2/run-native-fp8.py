@@ -131,7 +131,7 @@ def main():
     output = args.output.resolve()
     os.chdir(ROOT)
     if not (Path("work/build/blobs.S").is_file() and SPIKE.is_file()):
-        raise SystemExit("Требуются данные make setup и сборка scripts/vectorization/build-vector.sh.")
+        raise SystemExit("Требуются данные make setup и сборка scripts/build/build-vector.sh.")
     output.mkdir(parents=True, exist_ok=True)
     with Path("results/formats/predictions.csv").open(newline="") as file:
         baseline_ids = [int(row["cifar_index"]) for row in csv.DictReader(file)][:args.count]
