@@ -27,6 +27,10 @@ extern "C" void trace(const float* x, const float* w, const float* bias, int cha
             metrics[4]+=p!=0 && bp==part;
             metrics[5]+=v!=0 && q==0;
             metrics[6]+=!std::isfinite(q);
+            metrics[20]+=std::isnan(q);
+            metrics[21]+=std::isinf(q);
+            metrics[22]+=q==0;
+            metrics[23]+=s==0;
             metrics[7]+=std::abs(p);
             metrics[8]+=q==s ? std::abs(p) : 0;
             metrics[9]+=std::abs(q-exact);
@@ -46,7 +50,8 @@ extern "C" void trace(const float* x, const float* w, const float* bias, int cha
             if (p!=0 && s!=0 && i) {
                 int gap=int(std::bit_cast<uint32_t>(std::abs(s))>>23)
                        -int(std::bit_cast<uint32_t>(std::abs(p))>>23);
-                int k=std::clamp(gap,0,6)*2;
+                // Separate a right shift of the accumulator (gap < 0) from no shift.
+                int k=(std::clamp(gap,-1,6)+1)*2;
                 gaps[k]++;
                 gaps[k+1]+=q==s;
                 if (q==s && gap<=2 && std::abs(s)<0x1p-14f) metrics[17]++;

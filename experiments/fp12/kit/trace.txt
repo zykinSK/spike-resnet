@@ -1,0 +1,4 @@
+core   0: 0x00000000800000dc (0x12d5860b) fmacc.e4m3.e4m7.p a2, a1, a3
+core   0: 0x00000000800000ea (0x1407868b) fcvt.e4m7.s a3, a5
+core   0: 0x00000000800000f0 (0x1607070b) fcvt.s.e4m7 a4, a4
+core   0: 0x00000000800000f6 (0x1807878b) fcvt.e4m3fn.s a5, a5

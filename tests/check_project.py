@@ -309,13 +309,13 @@ def check_presentation():
     }
     with zipfile.ZipFile(folder / 'spike-resnet-defense.pptx') as deck:
         require(deck.testzip() is None, 'повреждён файл презентации')
-        expected = set(range(1, 20))
+        expected = set(range(1, 22))
         slide_numbers = {int(m[1]) for name in deck.namelist()
                          if (m := re.fullmatch(r'ppt/slides/slide(\d+)\.xml', name))}
-        require(slide_numbers == expected, 'ожидалось 19 слайдов')
-        table_rows = {3: [3, 3], 4: [4], 6: [4], 7: [5], 8: [7, 1],
-                      11: [3], 12: [3], 18: [5, 4]}
-        chart_slides = {4, 5, 7, 9}
+        require(slide_numbers == expected, 'ожидался 21 слайд')
+        table_rows = {3: [3, 3], 4: [4], 6: [4], 7: [5], 8: [7, 4], 9: [5, 4], 10: [7, 1],
+                      13: [3], 14: [3], 20: [5, 4]}
+        chart_slides = {4, 5, 7, 11}
         for number in sorted(expected):
             page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
             require(len(page.findall('.//c:chart', namespaces)) == int(number in chart_slides),
@@ -361,7 +361,7 @@ def check_presentation():
                     f'ошибка в измерениях ResNet-{d} с E4M{m}')
             expected_accuracy.append(count / 1000)
         require(chart_values.get(24) == expected_accuracy,
-                'точность трёх сетей на слайде 9 расходится с подбором ширины накопителя')
+                'точность трёх сетей на слайде 11 расходится с подбором ширины накопителя')
         path = rows('e5m2/bits/stem-flip.csv')
         expected_sums = []
         for field in ('wide', 'after'):
@@ -382,18 +382,54 @@ def check_presentation():
         def decimal(value):
             return f'{float(value):.2f}'.replace('.', ',')
 
+        special = rows('e5m2/bits/special-values.csv')
+        steps, nan, inf, zeros, product_zeros = (
+            sum(int(r[k]) for r in special)
+            for k in ('steps', 'result_nan', 'result_inf', 'result_zero', 'product_zero'))
+        require(steps == 811020800 and nan == inf == 0 and table_body(8, 1) == [
+            ['NaN', '0', '0%'], ['±Inf', '0', '0%'],
+            ['±0', f'{zeros:,}'.replace(',', ' '), f'{100 * zeros / steps:.3f}%'.replace('.', ',')]],
+            'особые значения результатов FMA на слайде 8')
+
+        gaps = rows('e5m2/bits/alignment.csv')
+        pairs = sum(int(r['count']) for r in gaps)
+        require([r['gap'] for r in gaps] == ['<0', '0', '1', '2', '3', '4', '5', '>=6'],
+                'интервалы разности экспонент')
+        groups = [gaps[:1], gaps[1:2], gaps[2:4], gaps[4:5], gaps[5:6], gaps[6:]]
+        for row, group in zip(table_body(8), groups):
+            count = sum(int(r['count']) for r in group)
+            stuck = sum(int(r['stuck']) for r in group)
+            ratio = 100 * stuck / count
+            unchanged = ('0%' if not stuck else '100%' if stuck == count else
+                         '< 0,001%' if ratio < 0.001 else decimal(ratio) + '%')
+            require(row[2:] == [decimal(100 * count / pairs) + '%', unchanged],
+                    f'доли операций при Δ = {row[0]} на слайде 8')
+
+        packed = {r['gap']: r for r in rows('fp12/alignment/gaps.csv') if r['term'] == 'later'}
+        require(all(r['stuck'] == r['count'] for r in gaps[6:]), 'поглощение при Δ ≥ 5 в E5M2')
+        for row, keys in zip(table_body(9), [('5', '6', '7'), ('8',), ('9',), ('>=10',)]):
+            count = sum(int(packed[k]['pairs']) for k in keys)
+            unchanged = sum(int(packed[k]['unchanged']) for k in keys)
+            changed = '0%' if count == unchanged else f'{100 * (count - unchanged) / count:.3f}%'
+            require(row[1:] == ['0%', changed.replace('.', ',')], f'сдвиг на слайде 9, {row[0]}')
+        control = rows('fp12/alignment/accuracy.csv')
+        require([r['mode'] for r in control] == ['normal', 'drop_ge_5', 'drop_ge_8']
+                and [row[1:] for row in table_body(9, 1)] == [
+                    [r['correct'], f"{100 * int(r['correct']) / int(r['n']):.1f}%".replace('.', ',')]
+                    for r in control], 'точность при пропуске произведений на слайде 9')
+
         # R-type fields for fmacc.e4m3.e4m7.p a2, a1, a3 in the Spike trace.
-        fields, decoded = table_body(12)
+        fields, decoded = table_body(14)
         require(fields == [f'{value:0{width}b}' for value, width in
                            [(9, 7), (13, 5), (11, 5), (0, 3), (12, 5), (0x0b, 7)]]
                 and int(''.join(fields), 2) == 0x12D5860B
                 and decoded == ['9', 'a3', 'a1', '0', 'a2', 'custom-0'],
-                'код инструкции и регистры на слайде 12')
+                'код инструкции и регистры на слайде 14')
 
         # Repeat the worked example using exact fractions, independently of Spike.
         x, acc = Fraction(15, 8), Fraction(1, 128)
         # Each of the 16 equal positions represents one hexadecimal digit.
-        registers = ET.fromstring(deck.read('ppt/slides/slide11.xml'))
+        registers = ET.fromstring(deck.read('ppt/slides/slide13.xml'))
         table = registers.find('.//a:tbl', namespaces)
         for row, name, packed in zip(table.findall('a:tr', namespaces),
                                      ('a2', 'a1', 'a3'), ('040', '3F', '3F')):
@@ -401,7 +437,7 @@ def check_presentation():
                      for cell in row.findall('a:tc', namespaces)]
             require(name in cells[0] and cells[1:-1] == [''] * (16 - len(packed)) + list(packed)
                     and cells[-1].split()[0] == str(4 * len(packed)),
-                    'назначение и занятые разряды регистров на слайде 11')
+                    'назначение и занятые разряды регистров на слайде 13')
         coeff = int(x * 512)
         product, addend = coeff**2, int(acc * 2**18)
         units = product + addend
@@ -410,43 +446,47 @@ def check_presentation():
             page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
             return ' '.join(n.text or '' for n in page.findall('.//a:t', namespaces))
 
-        for number, minimum in [(10, 10), (11, 1), (12, 3), (13, 6), (14, 3),
-                                (15, 4), (16, 8), (17, 6)]:
+        require(all(f'{n:,}'.replace(',', ' ') in visible(8) for n in (steps, pairs))
+                and decimal(100 * product_zeros / steps) + '%' in visible(8),
+                'объём выборки и доля нулевых произведений на слайде 8')
+
+        for number, minimum in [(12, 10), (13, 1), (14, 3), (15, 6), (16, 3),
+                                (17, 4), (18, 8), (19, 6)]:
             page = ET.fromstring(deck.read(f'ppt/slides/slide{number}.xml'))
             require(len(page.findall('.//p:cxnSp', namespaces)) >= minimum,
                     f'связи на схеме слайда {number}')
-        require(all(item in visible(10) for item in
+        require(all(item in visible(12) for item in
                     ('__asm__', 'GCC', 'demo.elf', 'xfp12.so', 'Spike', 'execute',
-                     'fp12::fma', 'WRITE_RD', '0x462')), 'полный путь вызова FMA на слайде 10')
-        require(all(label in visible(16) for label in (
+                     'fp12::fma', 'WRITE_RD', '0x462')), 'полный путь вызова FMA на слайде 12')
+        require(all(label in visible(18) for label in (
             f'{coeff} × {coeff}', f'{product:,}'.replace(',', ' '),
             f'64 << 5 = {addend:,}'.replace(',', ' '), f'{units:,}'.replace(',', ' '),
             str(float(x * x + acc)).replace('.', ','))),
-            'точное произведение и слагаемое в одном масштабе на слайде 16')
+            'точное произведение и слагаемое в одном масштабе на слайде 18')
         rounded = round((x * x + acc) * 64)
         code = (8 << 7) + rounded - 128
         word = int(''.join(fields), 2)
-        require(all(fragment in visible(11) for fragment in
+        require(all(fragment in visible(13) for fragment in
                     ('__asm__', '.insn r 0x0b,0,9,%0,%1,%2', '"+r"(rd)',
                      '.insn r 0x0b,0,9,a2,a1,a3', 'GCC')),
-                'ассемблерная вставка и вывод GCC на слайде 11')
-        require(all(fragment in visible(12) for fragment in
+                'ассемблерная вставка и вывод GCC на слайде 13')
+        require(all(fragment in visible(14) for fragment in
                     ('fp12-guest.o', 'link.ld', 'demo.elf', f'0x{word:08X}')),
-                'ассемблирование и компоновка на слайде 12')
-        require(all(fragment in visible(13) for fragment in
+                'ассемблирование и компоновка на слайде 14')
+        require(all(fragment in visible(15) for fragment in
                     ('xfp12_t', 'extension_t', 'REGISTER_EXTENSION', 'get_instructions',
                      'get_disasms', 'execute', 'fmacc.e4m3.e4m7.p')),
-                'регистрация и дизассемблирование на слайде 13')
-        require(all(fragment in visible(14) for fragment in
+                'регистрация и дизассемблирование на слайде 15')
+        require(all(fragment in visible(16) for fragment in
                     ('--extlib=', '--extension=xfp12', '0xFE00707F', f'0x{word & 0xFE00707F:08X}')),
-                'регистрация и загрузка расширения xfp12 на слайде 14')
-        require('fp12::fma' in visible(16) and 'WRITE_RD' in visible(15)
-                and f'0x{code:03X}' in visible(15), 'вызов FMA и запись результата')
-        require(all(fragment in visible(15) for fragment in (
+                'регистрация и загрузка расширения xfp12 на слайде 16')
+        require('fp12::fma' in visible(18) and 'WRITE_RD' in visible(17)
+                and f'0x{code:03X}' in visible(17), 'вызов FMA и запись результата')
+        require(all(fragment in visible(17) for fragment in (
             'const uint32_t a=RS1;', 'result=fp12::fma(a,RS2,READ_REG(insn.rd()));',
-            'WRITE_RD(result);', 'return pc+4;')), 'ветвь FMA в execute на слайде 15')
-        require(all(fragment in visible(16) for fragment in (
-            '0x7C0', '±∞', '−0', '255,5', '2⁻¹³')), 'особые значения E4M7 на слайде 16')
+            'WRITE_RD(result);', 'return pc+4;')), 'ветвь FMA в execute на слайде 17')
+        require(all(fragment in visible(18) for fragment in (
+            '0x7C0', '±∞', '−0', '255,5', '2⁻¹³')), 'особые значения E4M7 на слайде 18')
         # Decode the original FP32 inputs, not the precomputed E5M2 columns.
         def fp32(raw):
             return struct.unpack('>f', bytes.fromhex(raw))[0]
@@ -461,18 +501,18 @@ def check_presentation():
             prev = total
             act, weight = (quantize(fp32(step[key]), 3) for key in ('x32', 'w32'))
             total = quantize(act * weight + prev, 7)
-        require(all(str(v).replace('.', ',').replace('-', '−') in visible(17)
+        require(all(str(v).replace('.', ',').replace('-', '−') in visible(19)
                     for v in (act, weight, prev, total, 1.15625))
-                and all(term in visible(17) for term in ('fp8_pack', 'begin_sum', 'add_term',
+                and all(term in visible(19) for term in ('fp8_pack', 'begin_sum', 'add_term',
                                                        'finish_sum', 'padded', 'row', 'FP32')),
-                'перевод форматов и пятый шаг свёртки на слайде 17')
-        require('Спасибо за внимание!' in visible(19), 'заключительный слайд')
+                'перевод форматов и пятый шаг свёртки на слайде 19')
+        require('Спасибо за внимание!' in visible(21), 'заключительный слайд')
         full = rows('fp12/full.csv')
-        require(table_body(18, 1) == [
+        require(table_body(20, 1) == [
             ['ResNet-' + r['depth'],
              *(decimal(100 * int(r[key]) / int(r['n'])) + '%' for key in ('fp32', 'packed')),
-             decimal(r['loss_pp']) + ' п.п.'] for r in full], 'точность xfp12 на слайде 18')
-        # Slide 18 uses standard fmadd.s as the baseline, including the network run.
+             decimal(r['loss_pp']) + ' п.п.'] for r in full], 'точность xfp12 на слайде 20')
+        # Slide 20 uses standard fmadd.s as the baseline, including the network run.
         timing = {r['test']: r for r in rows('fp12/vs-fp32/summary.csv')
                   if r['test'] != 'resnet20' or r['metric'] == 'wall_ns'}
         expected_times = []
@@ -484,15 +524,15 @@ def check_presentation():
             expected_times.append([label, decimal(r['fp32_median']) + unit,
                                    decimal(r['xfp12_median']) + unit,
                                    decimal(r['paired_speedup']) + '×'])
-        require(table_body(18) == expected_times, 'сравнение FP32 и xfp12 на слайде 18')
+        require(table_body(20) == expected_times, 'сравнение FP32 и xfp12 на слайде 20')
         times = {(r['index'], r['mode']): int(r['wall_ns'])
                  for r in rows('fp12/vs-fp32/runs.csv') if r['warmup'] == '0'}
         ratios = [v / times[i, 'xfp12'] for (i, mode), v in times.items() if mode == 'fp32']
         require(len(times) == 20 and len(ratios) == 10 and min(ratios) > 1
-                and decimal(median(ratios)) + ' раза' in visible(18)
+                and decimal(median(ratios)) + ' раза' in visible(20)
                 and decimal(median(ratios)) == decimal(timing['resnet20']['paired_speedup']),
-                'медиана парного ускорения относительно FP32 на слайде 18')
-        for speaker, slide_range in [(1, range(1, 10)), (2, range(10, 20))]:
+                'медиана парного ускорения относительно FP32 на слайде 20')
+        for speaker, slide_range in [(1, range(1, 12)), (2, range(12, 22))]:
             script = (folder / f'speaker-{speaker}.md').read_text(encoding='utf-8')
             entries = re.split(r'^## Слайд (\d+)\. ', script, flags=re.MULTILINE)
             require(list(map(int, entries[1::2])) == list(slide_range), 'порядок реплик')
@@ -500,7 +540,7 @@ def check_presentation():
                 notes = ET.fromstring(deck.read(f'ppt/notesSlides/notesSlide{number}.xml'))
                 texts = [node.text for node in notes.findall('.//a:t', namespaces) if node.text]
                 require(texts and texts[0] == f'Докладчик {speaker}', f'заметки слайда {number}')
-                if number == 19:
+                if number == 21:
                     require('Спасибо за внимание!' in texts and all(v in entry for v in texts[1:]),
                             'заключительная реплика докладчика')
                     continue
@@ -509,7 +549,7 @@ def check_presentation():
                 narrative = texts[1:texts.index('Источники')]
                 require(narrative and all(line in entry for line in narrative),
                         f'текст докладчика для слайда {number}')
-    print('Проверены 19 слайдов, 11 таблиц, 27 шагов свёртки, ассемблерная вставка и вычисление FMA, точность ResNet, ускорение xfp12, заметки и тексты двух докладчиков.')
+    print('Проверены 21 слайд, 15 таблиц, 27 шагов свёртки, ассемблерная вставка и вычисление FMA, точность ResNet, ускорение xfp12, заметки и тексты двух докладчиков.')
 
 
 if __name__ == '__main__':

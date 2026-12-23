@@ -9,7 +9,7 @@ names = ["stem"] + [f"g{g}.b{b}.conv{c}" for g in (1,2,3) for b in (1,2,3)
                     for c in (1,2)] + ["classifier"]
 metrics = ("steps nonzero stuck wide_stuck block_stuck nonzero_to_zero nonfinite "
            "sum_abs_product stuck_abs_product sum_abs_error stuck_before_cast max_abs_product "
-           "max_abs_sum midpoint midpoint_stuck double_round first_rounded small_gap_subnormal example_s example_p").split()
+           "max_abs_sum midpoint midpoint_stuck double_round first_rounded small_gap_subnormal example_s example_p result_nan result_inf result_zero accumulator_zero").split()
 
 
 def save(name, rows):
@@ -70,6 +70,8 @@ def main():
     trace.restype = None
     batch = np.fromfile("work/k1000/images.bin", "<f4").reshape(-1,3,32,32)[:20]
     rows, hist, baseline, inputs = [], [], [], Inputs()
+    alignment = np.zeros((8, 2), dtype="i8")
+    specials = []
 
     # Reconstruct the two post-ReLU paths from the raw convolution outputs.
     # Odd layers are the first convolutions of residual blocks.
@@ -95,14 +97,18 @@ def main():
     def instrument(x,w,b,c,t,n,y):
         i = len(rows)
         stats = np.zeros(len(metrics))
-        gaps = np.zeros((7,2), dtype="i8")
+        gaps = np.zeros_like(alignment)
         results = np.empty((3,c,n), dtype="f4")
         trace(x,w,b,c,t,n,results,stats,gaps)
         y[:], wide, block = results
         assert np.isfinite(results).all() and stats[0] == c*t*n
         assert len(baseline) == 20
         row = dict(layer=names[i], terms=t, outputs=c*n)
-        row.update(zip(metrics, stats))
+        row.update(zip(metrics[:20], stats[:20]))
+        specials.append(dict(layer=names[i], steps=int(stats[0]),
+                             product_zero=int(stats[0]-stats[1]),
+                             **dict(zip(metrics[20:], map(int, stats[20:])))))
+        assert stats[20] + stats[21] == stats[6]
         row.update(x_nonzero=np.count_nonzero(inputs.x), x_lost=np.count_nonzero(inputs.x)-np.count_nonzero(x),
                    w_nonzero=np.count_nonzero(inputs.w), w_lost=np.count_nonzero(inputs.w)-np.count_nonzero(w))
         for name, a, ref in [("local",y,wide), ("block",block,wide), ("propagated",y,baseline[i])]:
@@ -116,7 +122,10 @@ def main():
                        relu_sse=np.square(lhs.astype(float)-rhs).sum(),
                        relu_ss_ref=np.square(rhs.astype(float)).sum())
         rows.append(row)
-        for k, (count, stuck) in enumerate(gaps):
+        alignment[:] += gaps
+        # Keep the original <=0 bucket for the existing per-layer report.
+        gaps[1] += gaps[0]
+        for k, (count, stuck) in enumerate(gaps[1:]):
             hist.append(dict(layer=names[i], gap=["<=0",1,2,3,4,5,">=6"][k],
                              count=count, stuck=stuck))
         if i==19:
@@ -150,6 +159,9 @@ def main():
     assert sum(r["steps"] for r in rows) == 40551040*len(batch)
     save("layers.csv", rows)
     save("gaps.csv", hist)
+    save("special-values.csv", specials)
+    save("alignment.csv", [dict(gap=k, count=n, stuck=u) for k,(n,u) in
+                           zip(["<0",0,1,2,3,4,5,">=6"], alignment)])
 
 
 if __name__ == "__main__":

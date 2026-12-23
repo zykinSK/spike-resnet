@@ -3,3 +3,5 @@ __pycache__/
 /archive/
 /dist/
 *.py[cod]
+
+/spike-xfp12/

@@ -1,0 +1,4 @@
+mode,n,correct,changed,broken,fixed
+normal,1000,903,0,0,0
+drop_ge_5,1000,826,148,103,26
+drop_ge_8,1000,903,28,10,10

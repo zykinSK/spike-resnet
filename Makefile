@@ -13,6 +13,7 @@ help:
 	@echo 'Начало работы'
 	@echo '  make menu               Меню запуска'
 	@echo '  make check              Ссылки и сохранённые результаты без сборки'
+	@echo '  make spike-bundle       Собрать переносимую папку spike-xfp12/'
 	@echo '  make package            Проверка и два ZIP в dist/'
 	@echo '  make setup              Установить зависимости и собрать Spike'
 	@echo '  make smoke              Проверить семь режимов Spike'
@@ -58,6 +59,10 @@ check:
 	python3 tests/check_project.py
 
 verify: check depth-verify acc-width-verify spike-isa-verify fp12-verify
+
+.PHONY: spike-bundle
+spike-bundle:
+	python3 scripts/release/spike_bundle.py
 
 package: check
 	python3 scripts/release/package_project.py

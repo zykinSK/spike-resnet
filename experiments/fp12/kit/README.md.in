@@ -1,0 +1,40 @@
+# Как мы добавили в Spike инструкцию xfp12
+
+`fmacc.e4m3.e4m7.p rd, rs1, rs2` умножает два E4M3FN, прибавляет старое значение E4M7 из `rd` и записывает туда же округлённый результат. Программа использует целочисленные регистры RISC-V. Spike загружает расширение из `xfp12.so` при запуске.
+
+## Первый запуск
+
+Выполните `make example` из этой папки. Нужны только GNU Make и компилятор C++20. [Пример из доклада](example.cpp) вызывает ту же функцию, что и Spike. При вычислении 1,875 × 1,875 + 1/128 точная сумма 3,5234375 находится посередине между двумя значениями E4M7. Округление к ближайшему чётному даёт **3,53125** (код `0x462`).
+
+## Путь от C до исполнения в Spike
+
+| Шаг | Файл | На что смотреть |
+|---|---|---|
+| 1. Выбор кодировки | [Общее поле opcode](src/spike/fp8-encoding.h) и [коды xfp12](src/spike/fp12-encoding.h) | custom-0, opcode 0x0B, funct3 = 0, funct7 = 9 для FMA и 10–12 для преобразований |
+| 2. Вызов из C | [Гостевые функции](src/guest/fp12-network.h) · [Тест на RISC-V](tests/fp12-guest.c) | Макрос `FP12_INSN` и ограничение `+r` задают чтение и запись одного регистра |
+| 3. Сборка гостевой программы | [Старт](src/guest/start.S) · [Компоновка](src/guest/link.ld) · [Сборка](scripts/build/spike_extension.py) | `build_guest` вызывает кросс-компилятор и создаёт ELF для RV64GC |
+| 4. Подключение расширения | [Реализация xfp12](src/spike/fp12-extension.cc) | `REGISTER_EXTENSION`, таблицы `get_instructions` и `get_disasms`, обработчик `execute` |
+| 5. Вычисление | [Арифметика](src/spike/fp12-fma.h) · [Описание форматов](docs/fp12.md) | Целочисленная сумма в единицах 2⁻¹⁸, особые значения и одно округление |
+| 6. Загрузка и проверка | [Сценарий запуска](scripts/spike-isa/fp12.py) · [Трасса](trace.txt) | `--extlib`, `--extension=xfp12`, проверка `fcsr` и результатов четырёх команд |
+| 7. Применение в сети | [ResNet](src/guest/network.c) · [Эталон на CPU](scripts/accumulation/layer_precision.py) | Сборка с `NATIVE_FP8` и `PACKED_E4M7`. Сравниваются все десять выходов сети |
+
+В [трассе гостевого теста](trace.txt) слово `0x12D5860B` означает `fmacc.e4m3.e4m7.p a2, a1, a3`. Регистры и адрес зависят от сборки. Трасса показывает команды, числовой пример из доклада проверяется отдельно.
+
+## Проверки и демонстрации
+
+| Команда | Что делает |
+|---|---|
+| `make check` | Запускает пример и [полный перебор 268 435 456 комбинаций](tests/fp12-exact.cpp) на CPU |
+| `make verify` | Пересчитывает сводки xfp12 и xfp8 по сохранённым данным. Нужен Python с NumPy |
+| `make setup` | Скачивает инструменты и данные, создаёт окружение. Проверенная система — Ubuntu 22.04 x86-64 с Python 3.11, venv, Git, curl, dpkg-deb, libfdt1, GCC и Make |
+| `make isa` | После setup собирает [Spike](scripts/build/build-vector.sh) и xfp12, проверяет 262 148 результатов четырёх инструкций. Первая сборка требует интернета |
+| `make demo` | Выполняет ту же проверку и дополнительно запускает ResNet-20 на одном изображении |
+| `make k1000-prepare spike-isa-demo` | После setup показывает предыдущий вариант [xfp8](src/spike/fp8-extension.cc) и его четыре варианта накопления |
+
+## Измерения
+
+- [Сравнение xfp12 и xfp8](results/fp12/README.md) · [точность трёх сетей](results/fp12/full.csv) · [время](results/fp12/timing.csv).
+- [Сравнение со штатной FP32](results/fp12/vs-fp32/README.md) · [микротесты](tests/fp32-vs-fp12.S).
+- [Семь режимов Spike](results/spike-isa/summary.csv) · [реализация xfp8](docs/spike-isa.md) · [выбор E4M7](docs/accumulator-width.md).
+
+Для повторения длительных серий изучите [команды xfp12](experiments/fp12/run.mk) и [команды xfp8](experiments/spike-isa/run.mk). После `make setup k1000-prepare depth-prepare` для `make fp12-study` потребуется OpenCL и PyOpenCL. Новые измерения изменяют файлы в `results/`. Ссылки на материалы за пределами комплекта ведут в основной репозиторий.
